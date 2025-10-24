@@ -15,6 +15,6 @@ namespace OpenTrader.NeuralNetwork
         bool IsFromNeuron(Guid fromNeuronId);
         void UpdateWeight(double learningRate, double delta);
 
-        double Bias { get; set; }
+        // double Bias { get; set; }
     }
 }

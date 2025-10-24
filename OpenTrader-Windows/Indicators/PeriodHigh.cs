@@ -32,7 +32,7 @@ namespace OpenTrader.Indicators
 
             //See if it exists in the cache
             if (ds.Cache.ContainsKey(description))
-                return ((WeakReference)ds.Cache[description]).Target as PeriodHigh;
+                return (ds.Cache[description]).Target as PeriodHigh;
 
             //Create SMA, cache it, return it
             if (shouldCache)

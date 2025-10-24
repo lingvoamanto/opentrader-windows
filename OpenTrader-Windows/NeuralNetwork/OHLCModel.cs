@@ -8,12 +8,21 @@ using Newtonsoft.Json;
 using System.IO;
 using System.Windows.Markup;
 using System;
+using OpenTrader.Data;
 
 namespace OpenTrader.NeuralNetwork
 {
-    public class OHLCMOdel
+    public class OHLCMOdel : Model
     {
+        public override string Name 
+        { 
+            get { return "OHLCModel";} 
+            set { } 
+        }
+
+
         Dictionary<string, INeuron> neuronDictionary = new();
+
 
         class NeuronJson
         {
@@ -26,7 +35,7 @@ namespace OpenTrader.NeuralNetwork
         {
             public double Weight { get; set; }
             public double PreviousWeight { get; set; }
-            public double Bias { get; set; }
+            // public double Bias { get; set; }
 
             public string FromNeuron { get; set; }
 
@@ -37,14 +46,14 @@ namespace OpenTrader.NeuralNetwork
 
         public static SimpleNeuralNetwork Create()
         {
-            return new NetworkBuilder(120)
+            return new NetworkBuilder(150)
                 .AddRectifiedHidden(11)
                 .AddRectifiedHidden(2)
                 .AddSigmoidOutput()
                 .Build();
         }
 
-        string Serialise()
+        void SerialiseNetwork()
         {
             var jsonLayers = new List<List<NeuronJson>>();
 
@@ -65,7 +74,7 @@ namespace OpenTrader.NeuralNetwork
                             {
                                 Weight = synapse.Weight,
                                 PreviousWeight = synapse.PreviousWeight,
-                                Bias = synapse.Bias,
+                                // Bias = synapse.Bias,
                                 FromNeuron = synapse.FromNeuron.Id.ToString(),
                                 ToNeuron = synapse.ToNeuron.Id.ToString()
                             };
@@ -78,13 +87,13 @@ namespace OpenTrader.NeuralNetwork
                 jsonLayers.Add(jsonLayer);
             }
 
-            return JsonConvert.SerializeObject(jsonLayers, Formatting.Indented);
+            Json = JsonConvert.SerializeObject(jsonLayers, Formatting.Indented);
         }
 
-        void Deserialise(string json)
+        virtual public void DeserialiseNetwork()
         {
             neuronDictionary.Clear();
-            var jsonLayers = JsonConvert.DeserializeObject<List<List<NeuronJson>>>(json);
+            var jsonLayers = JsonConvert.DeserializeObject<List<List<NeuronJson>>>(Json);
             int layerIndex = 0;
 
 
@@ -107,7 +116,7 @@ namespace OpenTrader.NeuralNetwork
 
                         synapse.Weight = jsonSynapse.Weight;
                         synapse.PreviousWeight = jsonSynapse.PreviousWeight;
-                        synapse.Bias = jsonSynapse.Bias;
+                        // synapse.Bias = jsonSynapse.Bias;
                     }
 
                     neuronIndex++;
@@ -145,50 +154,78 @@ namespace OpenTrader.NeuralNetwork
         }
 
 
-        public void Train(DataSeries open, DataSeries high, DataSeries low, DataSeries close)
+        public void Train(DataSeries open, DataSeries high, DataSeries low, DataSeries close, DataSeries openNZ50, DataSeries highNZ50, DataSeries lowNZ50, DataSeries closeNZ50)
         {
             int windowSize = 30;
+            int lookAheadWindowSize = 30;
             int count = close.Count - windowSize;
             var longSMA = SMA.Series(close, 399);
             var shortSMA = SMA.Series(close, 41);
+            var smaDelta = shortSMA - longSMA;
 
-            var inputVectors = new List<double[]>();
+            var minSeries = PeriodLow.Series(close, 365);
+            var maxSeries = PeriodHigh.Series(close, 365);
+            var lookAhead = LookAhead.Series(close, windowSize);
+            var diffSeries = maxSeries - minSeries;
+
+            var normalOpen = (open - minSeries) / diffSeries;
+            var normalHigh = (high - minSeries) / diffSeries;
+            var normalLow = (low - minSeries) / diffSeries;
+            var normalClose = (close - minSeries) / diffSeries;
+            var normalLookAhead = (lookAhead - minSeries) / diffSeries;
+            var netProfit = (lookAhead - close) / close;
+
+            var inputMatrix = new List<double[]>();
             var labels = new List<double[]>();
 
             for (int i = 399; i < count; i++)
             {
-                double[] input = new double[windowSize * 4]; // open, high, low, close
+                double[] input = new double[windowSize * 5];
                 for (int j = 0; j < windowSize; j++)
                 {
-                    input[j * 4 + 0] = open[i + j];
-                    input[j * 4 + 1] = high[i + j];
-                    input[j * 4 + 2] = low[i + j];
-                    input[j * 4 + 3] = close[i + j];
+                    int index = i - windowSize + 1 + j;
+                    input[j * 5 + 0] = normalOpen[index];
+                    input[j * 5 + 1] = normalHigh[index];
+                    input[j * 5 + 2] = normalLow[index];
+                    input[j * 5 + 3] = normalClose[index];
+                    input[j * 5 + 4] = smaDelta[index];
                 }
 
-                inputVectors.Add(input);
+                inputMatrix.Add(input);
 
-                double futureClose = close[i + windowSize];
-                double entryPrice = close[i + windowSize - 1];
-                double netProfit = futureClose - entryPrice; // You could subtract cost here
-                double label = netProfit > entryPrice * 0.15 ? 1.0 : 0.0;
-
+                double label = netProfit[i+ lookAheadWindowSize] > 0.15 ? 1.0 : 0.0;
                 labels.Add(new double[] { label });
             }
 
+
+
             model.PushExpectedValues(labels.ToArray());
-            model.Train(inputVectors.ToArray(), numberOfEpochs: count-399);
+            model.Train(inputMatrix.ToArray(), numberOfEpochs: count-399);
         }
 
-        public double Predict(DataSeries open, DataSeries high, DataSeries low, DataSeries close, int startIndex)
+        public double Predict(DataSeries open, DataSeries high, DataSeries low, DataSeries close, int todayIndex)
         {
-            double[] input = new double[30 * 4];
-            for (int j = 0; j < 30; j++)
+            int windowSize = 30;
+            var minSeries = PeriodLow.Series(close, 365);
+            var maxSeries = PeriodHigh.Series(close, 365);
+            var diffSeries = maxSeries - minSeries;
+            var longSMA = SMA.Series(close, 399);
+            var shortSMA = SMA.Series(close, 41);
+            var smaDelta = shortSMA - longSMA;
+            var normalOpen = (open - minSeries) / diffSeries;
+            var normalHigh = (high - minSeries) / diffSeries;
+            var normalLow = (low - minSeries) / diffSeries;
+            var normalClose = (close - minSeries) / diffSeries;
+
+            double[] input = new double[windowSize * 5];
+            for (int j = 0; j < windowSize; j++)
             {
-                input[j * 4 + 0] = open[startIndex + j];
-                input[j * 4 + 1] = high[startIndex + j];
-                input[j * 4 + 2] = low[startIndex + j];
-                input[j * 4 + 3] = close[startIndex + j];
+                int index = todayIndex - windowSize + 1 + j;
+                input[j * 5 + 0] = normalOpen[index];
+                input[j * 5 + 1] = normalHigh[index];
+                input[j * 5 + 2] = normalLow[index];
+                input[j * 5 + 3] = normalClose[index];
+                input[j * 5 + 4] = smaDelta[index];
             }
 
             model.PushInputValues(input);

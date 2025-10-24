@@ -19,7 +19,7 @@ namespace OpenTrader.NeuralNetwork
         /// </summary>
         public double Weight { get; set; }
 
-        public double Bias { get; set; }
+        // public double Bias { get; set; }
 
         /// <summary>
         /// Weight that connection had in previous iteration.
