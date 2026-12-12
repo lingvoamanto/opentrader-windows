@@ -253,9 +253,9 @@ namespace OpenTrader.Data
 
                 Write();
             }
-            catch (Exception exception)
+            catch (Exception)
             {
-                throw exception;
+                throw;
             }
 
 

@@ -21,8 +21,6 @@ namespace OpenTrader
     {
         static string currentPath = null;
         static string documentsPath = null;
-        static string lastTransaction = "";
-        static string guid = "";
         static string strategyPath;
 
         public static string LastTimeStamp = "LastTimeStamp";

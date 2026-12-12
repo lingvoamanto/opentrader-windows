@@ -134,7 +134,6 @@ namespace OpenTrader
             get { return mProfitPage; }
         }
 
-        LogPage mLogPage;
 #if __MACOS__
         ProfilePage mProfilePage;
 #endif

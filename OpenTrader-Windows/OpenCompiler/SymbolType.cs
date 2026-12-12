@@ -26,7 +26,7 @@ namespace OpenCompiler
             FloatSymbol = "float", BoolSymbol = "bool", ArraySymbol = "array", ProcSymbol = "proc", CandlesSymbol = "Candles",
             PatternSymbol = "Pattern", ExtremaSymbol = "Extrema", CandleSymbol = "Candle";
 
-        private static SymbolType? _series, _proc, _void, _pane, _enum, _int, _string, _bool, _float, _array, _pattern, _extrema, _candles, _candle;
+        private static SymbolType? _series, _proc, _void, _pane, _enum, _int, _string, _bool, _float, _pattern, _extrema, _candles, _candle;
 
         internal static SymbolType Series
         {

@@ -4,7 +4,6 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:local="clr-namespace:OpenTrader.Windows"
-        xmlns:wrt="clr-namespace:WpfRichText;assembly=WpfRichText"
         mc:Ignorable="d"
         Title="OpenTrader Journal" Height="450" Width="450">
     <Grid>
@@ -43,7 +42,7 @@
                 <ListBox SelectionChanged="ListBox_SelectionChanged" Name="ListBox" />
             </ScrollViewer>
             <DatePicker Height="25" Grid.Row="0" Grid.Column="1" HorizontalAlignment="Right" Name="DatePicker" SelectedDateChanged="SelectedDateChanged"></DatePicker>
-            <wrt:RichTextEditor Width="Auto" Height="Auto" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Name="Editor" Grid.Row="1" Grid.Column="1" />
+            <TextBox Width="Auto" Height="Auto" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Name="Editor" Grid.Row="1" Grid.Column="1" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" />
         </Grid>
     </Grid>
 </Window>

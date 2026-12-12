@@ -124,7 +124,6 @@ namespace OpenTrader.Data
             YahooResponse.Close();
         }
 
-        static string _cookie = "d=AQABBBpLM2UCEI73gB0qfLO6__6KALoKQHEFEgEBCAGAU2iCaIrCNuUA_eMDAAcIGkszZboKQHE&S=AQAAAu1ZnisWf0JW-7Zza2qspaA";
 
         public ReadResult ReadHistorical(DataFile datafile, DateTime startDate, DateTime lastDate, bool ignoreErrors = false)
         {

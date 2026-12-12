@@ -117,7 +117,7 @@ namespace OpenTrader
             {
                 content = new StreamReader(wex.Response.GetResponseStream())
                       .ReadToEnd();
-                throw (wex);
+                throw;
             }
             var pos = content.IndexOf("<soap:Envelope");
             // content = content.Substring(pos);

@@ -573,7 +573,6 @@ namespace OpenTrader
 
 #region transactions       
 
-        static bool isSyncing = false;
 
         static public object Deserialise(Type t, string data)
         {

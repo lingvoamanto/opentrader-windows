@@ -23,7 +23,6 @@ namespace OpenCompiler
         List<object> property = new List<object>();
         List<Frame> frameStack = new List<Frame>();
         List<object>? stack;
-        List<object> array;
         Frame? frame; // the current frame
         List<int>? calls;
         object register = new object();

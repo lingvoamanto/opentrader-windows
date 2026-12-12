@@ -37,7 +37,7 @@ namespace OpenTrader
 
 
 #if __WINDOWS__
-        FontFamily fontFamily; FontStyle fontStyle; FontStretch fontStretch;
+        FontFamily fontFamily; FontStyle fontStyle; FontStretch fontStretch = FontStretches.Normal;
 
         public Rect drawingArea;
         public WPFChart chart;

@@ -12,7 +12,6 @@ namespace OpenTrader
 {
     public partial class Preferences
     {
-        string mStrategyPath = null;
     }
 }
 

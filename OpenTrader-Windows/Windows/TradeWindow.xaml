@@ -11,7 +11,6 @@
             <RowDefinition Height="30" />
             <RowDefinition Height="1*"/>
         </Grid.RowDefinitions>
-        <Grid.ColumnDefinitions />
         <ToolBar  DockPanel.Dock="Top" Height="30"  Grid.Row="0" Grid.Column="0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
             <Button Height="24" Click="AddButton_Click" Margin="1,0,0,0" ToolTip="Add" >
                 <Image  Source="/Images/Add.png" />

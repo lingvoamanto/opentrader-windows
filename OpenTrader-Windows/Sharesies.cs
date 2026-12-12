@@ -16,7 +16,6 @@ namespace OpenTrader
 {
     public class Sharesies
     {
-        Cookie cookie;
         CookieCollection cookieCollection;
         JObject details;
         JObject check;

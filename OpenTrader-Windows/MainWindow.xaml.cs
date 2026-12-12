@@ -34,7 +34,7 @@ namespace OpenTrader
     {
         public static DataSets dataSets;
         static private bool isProfiling;
-        static private ProfileStack profileStack;
+        static private ProfileStack profileStack = new ProfileStack();
         private volatile bool isConnected;
         public static DataFile? dataFile;
         public static Windows.JournalWindow? journalWindow;

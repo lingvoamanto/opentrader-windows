@@ -23,10 +23,6 @@ namespace OpenTrader.Controls
     {
         WPFChart chart;
         TraderBook traderBook;
-        double rightMargin = 50;
-
-        bool isWebViewReady = false;
-
         ChartType chartType;
         ChartControl weekControl;
         WeekWindow? weekWindow;
@@ -119,7 +115,6 @@ namespace OpenTrader.Controls
 
         private void WebView_CoreWebView2InitializationCompleted(object? sender, Microsoft.Web.WebView2.Core.CoreWebView2InitializationCompletedEventArgs e)
         {
-            isWebViewReady = true;
             UpdateWebPage();
         }
 
