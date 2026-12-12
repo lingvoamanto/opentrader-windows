@@ -47,7 +47,7 @@ namespace OpenTrader
                 return;
             }
 
-            System.DateTime date = traderBook.bars.Date[count - 1];
+            System.DateTime date = traderBook.Bars.Date[count - 1];
             if (i > LastBar)
                 i = LastBar;
             if (i < FirstBar)
@@ -83,7 +83,7 @@ namespace OpenTrader
             // Cairo.Context context = Gdk.CairoHelper.Create(drawingarea.GdkWindow);
             // Draw month bars and months
             int currentQuarter = 0;
-            var bars = TraderScript.bars;
+            var bars = TraderScript.Bars;
 
             try
             {

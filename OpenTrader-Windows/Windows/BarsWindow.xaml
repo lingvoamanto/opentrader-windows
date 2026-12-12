@@ -7,9 +7,20 @@
         mc:Ignorable="d"
         Title="BarsWindow" Height="450" Width="800">
     <Grid>
-        <DataGrid Name="BarsGrid" Grid.Row="1"   Grid.Column="0" AlternatingRowBackground = "LightGray" AlternationCount = "2" PreviewKeyUp="BarsGrid_PreviewKeyUp" SelectionChanged="BarsGrid_SelectionChanged" AutoGenerateColumns="false">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <ToolBar Grid.Row="0" Height="30">
+            <Button Height="24" Padding="8,0" Click="DeleteButton_Click" ToolTip="Delete the selected bars">Delete selected</Button>
+        </ToolBar>
+        <DataGrid Name="BarsGrid" Grid.Row="1" Grid.Column="0" AlternatingRowBackground="LightGray" AlternationCount="2"
+                  SelectionMode="Extended" SelectionUnit="FullRow" CanUserDeleteRows="False"
+                  PreviewKeyUp="BarsGrid_PreviewKeyUp" SelectionChanged="BarsGrid_SelectionChanged" AutoGenerateColumns="false">
             <DataGrid.Columns>
-                <DataGridTemplateColumn Header="Date" Width="1*"  >
+                <DataGridTemplateColumn Header="Date" Width="1*"
+                                        SortMemberPath="Date"
+                                        ClipboardContentBinding="{Binding Date, StringFormat=yyyy-MM-dd}">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate>
                             <TextBlock Text="{Binding Date, StringFormat=d/M/yyyy}" />
@@ -28,6 +39,5 @@
                 <DataGridTextColumn Header="Volume" Binding="{Binding Volume}"  Width="1*" ></DataGridTextColumn>
             </DataGrid.Columns>
         </DataGrid>
-
     </Grid>
 </Window>

@@ -10,13 +10,11 @@ namespace OpenTrader.Indicators
         {
             this.ds = ds;
 
-            DataSeries Sma = SMA.Series(ds, period);
-            DataSeries SDev = StdDev.Series(ds, period, StdDevCalculation.Population);
+            double[] sma = SMA.Series(ds, period).ToArray();
+            double[] sdev = StdDev.Series(ds, period, StdDevCalculation.Population).ToArray();
 
-            for (int bar = period - 1; bar < ds.Count; bar++)
-            {
-                this[bar] = Sma[bar] - stdDevs * SDev[bar];
-            }
+            for (int bar = period - 1; bar < sma.Length; bar++)
+                this[bar] = sma[bar] - stdDevs * sdev[bar];
         }
 
         public static BBandLower Series(DataSeries ds, int Period, double stdDevs)
@@ -24,16 +22,14 @@ namespace OpenTrader.Indicators
             //Build description
             string description = "BBandLower(" + ds.bars.Name + "," + ds.Description + "," + Period.ToString() + "," + stdDevs.ToString() + ")";
 
-            //See if it exists in the cache
-            if (ds.Cache.ContainsKey(description))
-                return ds.Cache[description].Target as BBandLower;
-            else
-            {
-                //Create Band, cache it, return it
-                BBandLower lower = new BBandLower(ds, Period, stdDevs, description);
-                ds.Cache.Add(description,new WeakReference(lower,false));
-                return lower;
-            }
+            //See if it exists in the cache, and is still alive
+            if (ds.Cache.TryGetValue(description, out WeakReference reference) && reference.Target is BBandLower cached)
+                return cached;
+
+            //Create Band, cache it, return it
+            BBandLower lower = new BBandLower(ds, Period, stdDevs, description);
+            ds.Cache[description] = new WeakReference(lower, false);
+            return lower;
         }
     }
 
@@ -46,32 +42,26 @@ namespace OpenTrader.Indicators
         {
             this.ds = ds;
 
-            DataSeries Sma = SMA.Series(ds, period);
-            DataSeries SDev = StdDev.Series(ds, period, StdDevCalculation.Population);
+            double[] sma = SMA.Series(ds, period).ToArray();
+            double[] sdev = StdDev.Series(ds, period, StdDevCalculation.Population).ToArray();
 
-            for (int bar = period - 1; bar < ds.Count; bar++)
-            {
-                this[bar] = Sma[bar] + stdDevs * SDev[bar];
-            }
+            for (int bar = period - 1; bar < sma.Length; bar++)
+                this[bar] = sma[bar] + stdDevs * sdev[bar];
         }
 
         public static BBandUpper Series(DataSeries ds, int Period, double stdDevs)
         {
             //Build description
-            string description = "BBandUpper(" + ds.Description + "," + Period.ToString() + "," + stdDevs.ToString() + ")";
+            string description = "BBandUpper(" + ds.bars.Name + "," + ds.Description + "," + Period.ToString() + "," + stdDevs.ToString() + ")";
 
-            //See if it exists in the cache
-            if (ds.Cache.ContainsKey(description))
-                return ds.Cache[description].Target as BBandUpper;
-            else
-            {
-                //Create Band, cache it, return it
-                BBandUpper upper = new BBandUpper(ds, Period, stdDevs, description);
-                ds.Cache.Add(description,new WeakReference(upper, false));
-                return upper;
-            }
+            //See if it exists in the cache, and is still alive
+            if (ds.Cache.TryGetValue(description, out WeakReference reference) && reference.Target is BBandUpper cached)
+                return cached;
 
+            //Create Band, cache it, return it
+            BBandUpper upper = new BBandUpper(ds, Period, stdDevs, description);
+            ds.Cache[description] = new WeakReference(upper, false);
+            return upper;
         }
     }
 }
-

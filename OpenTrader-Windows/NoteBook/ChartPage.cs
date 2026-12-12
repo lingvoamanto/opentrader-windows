@@ -153,7 +153,7 @@ namespace OpenTrader
 #if __APPLEOS__
             SetBarsOnPage((float) mChartView.DrawingArea.Width);
 #endif
-            double lastBar = TraderBook.DataFile.bars.Count-1;
+            double lastBar = TraderBook.DataFile.Bars.Count-1;
 #if __APPLEOS__
             double firstBar = lastBar+2 - mChartView.DrawingArea.Width / (mCandleWidth * 2);
             CurrentBar = Math.Max(0,(int) firstBar);

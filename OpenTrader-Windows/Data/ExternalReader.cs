@@ -115,28 +115,28 @@ namespace OpenTrader.Data
 
         protected static void AddBar(DataFile datafile, DateTime date, double open, double high, double low, double close, double volume, bool replace)
         {
-            Bars bars = datafile.bars;
+            Bars Bars = datafile.Bars;
             List<bool> interim = datafile.interim;
             List<int> barId = datafile.barId;
 
             // Every price we don't have in this list gets added
-            if (bars.Count == 0)
+            if (Bars.Count == 0)
             {
-                bars.Add(date, open, high, low, close, volume);
+                Bars.Add(date, open, high, low, close, volume);
                 interim.Add(false);
                 // int id = Bar.Save(datafile.YahooCode, date, open, high, low, close, volume, false);
                 // barId.Add(id);
             }
-            else if (bars.Date[bars.Count - 1] < date)
+            else if (Bars.Date[Bars.Count - 1] < date)
             {
-                bars.Add(date, open, high, low, close, volume);
+                Bars.Add(date, open, high, low, close, volume);
                 interim.Add(false);
                 // int id = Bar.Save(datafile.YahooCode, date, open, high, low, close, volume, false);
                 // barId.Add(id);
             }
-            else if (bars.Date[0] > date)
+            else if (Bars.Date[0] > date)
             {
-                bars.Insert(0, date, open, high, low, close, volume);
+                Bars.Insert(0, date, open, high, low, close, volume);
                 interim.Insert(0, false);
                 // int id = Bar.Save(datafile.YahooCode, date, open, high, low, close, volume, false);
                 // barId.Insert(0, id);
@@ -144,36 +144,36 @@ namespace OpenTrader.Data
             else
             {
                 bool found;
-                int index = bars.Find(date, out found);
+                int index = Bars.Find(date, out found);
                 if (found)
                 {
                     if (interim[index] || replace)
                     {
-                        if (Math.Abs(volume) <= double.Epsilon) volume = bars.Volume[index];
-                        if (Math.Abs(low) <= double.Epsilon) low = bars.Low[index];
-                        if (Math.Abs(open) <= double.Epsilon) open = bars.Open[index];
-                        if (Math.Abs(close) <= double.Epsilon) close = bars.Close[index];
-                        if (Math.Abs(high) <= double.Epsilon) high = bars.High[index];
+                        if (Math.Abs(volume) <= double.Epsilon) volume = Bars.Volume[index];
+                        if (Math.Abs(low) <= double.Epsilon) low = Bars.Low[index];
+                        if (Math.Abs(open) <= double.Epsilon) open = Bars.Open[index];
+                        if (Math.Abs(close) <= double.Epsilon) close = Bars.Close[index];
+                        if (Math.Abs(high) <= double.Epsilon) high = Bars.High[index];
 
-                        bars.Replace(index, date, open, high, low, close, volume);
+                        Bars.Replace(index, date, open, high, low, close, volume);
                         interim[index] = false;
                         // int id = Bar.Save(datafile.YahooCode, date, open, high, low, close, volume, false);
                         // barId[index] = 0; 
                     }
                     else
                     {
-                        if (Math.Abs(bars.Volume[index]) <= double.Epsilon) bars.Volume[index] = volume;
-                        if (Math.Abs(bars.Low[index]) <= double.Epsilon) bars.Low[index] = low;
-                        if (Math.Abs(bars.Open[index]) <= double.Epsilon) bars.Open[index] = open;
-                        if (Math.Abs(bars.Close[index]) <= double.Epsilon) bars.Close[index] = close;
-                        if (Math.Abs(bars.High[index]) <= double.Epsilon) bars.High[index] = high;
-                        // int id = Bar.Save(datafile.YahooCode, date, bars.Open[index], bars.High[index], bars.Low[index], bars.Close[index], bars.Volume[index], false);
+                        if (Math.Abs(Bars.Volume[index]) <= double.Epsilon) Bars.Volume[index] = volume;
+                        if (Math.Abs(Bars.Low[index]) <= double.Epsilon) Bars.Low[index] = low;
+                        if (Math.Abs(Bars.Open[index]) <= double.Epsilon) Bars.Open[index] = open;
+                        if (Math.Abs(Bars.Close[index]) <= double.Epsilon) Bars.Close[index] = close;
+                        if (Math.Abs(Bars.High[index]) <= double.Epsilon) Bars.High[index] = high;
+                        // int id = Bar.Save(datafile.YahooCode, date, Bars.Open[index], Bars.High[index], Bars.Low[index], Bars.Close[index], Bars.Volume[index], false);
                         // barId[index] = id;
                     }
                 }
                 else
                 {
-                    bars.Insert(index, date, open, high, low, close, volume);
+                    Bars.Insert(index, date, open, high, low, close, volume);
                     interim.Insert(index, false);
                     // int id = Bar.Save(datafile.YahooCode, date, open, high, low, close, volume, false);
                     // barId.Insert(index, id);

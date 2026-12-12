@@ -200,7 +200,7 @@ namespace OpenTrader
 
         public void ClearCache()
         {
-            bars.ClearCache();
+            Bars.ClearCache();
         }
 
         public int intProperty(string propertyname)
@@ -237,9 +237,9 @@ namespace OpenTrader
         public void LogWriteLine(string text)
         {
             if (mLogPage != null)
-            {
                 mLogPage.WriteLine(text);
-            }
+            else
+                System.Diagnostics.Trace.WriteLine(text);
         }
 
         public void LogWrite(string text)
@@ -468,14 +468,14 @@ namespace OpenTrader
             }
         }
 
-        public Bars bars
+        public Bars Bars
         {
             get
             { 
                 if (mDataFile == null)
                     return null;
                 else
-                    return mDataFile.bars;
+                    return mDataFile.Bars;
             }
         }
 

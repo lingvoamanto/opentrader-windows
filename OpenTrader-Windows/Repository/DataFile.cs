@@ -307,7 +307,7 @@ namespace OpenTrader.Data
             barId = new List<int>();
             mCache = new Dictionary<string, WeakReference>();
             weekCache = new Dictionary<string, WeakReference>();
-            bars = new Bars(Name, mCache);
+            Bars = new Bars(Name, mCache);
             weekBars = new Bars(Name, weekCache);
         }
 
@@ -349,10 +349,10 @@ namespace OpenTrader.Data
 
                 var reader = selectCommand.ExecuteReader();
 
-                var count = bars.Count;
+                var count = Bars.Count;
                 for(int i=0; i<count; i++ )
                 {
-                    actions.Add((i,false,bars.Date[i].Ticks,0));
+                    actions.Add((i,false,Bars.Date[i].Ticks,0));
                 }
 
 
@@ -405,17 +405,17 @@ namespace OpenTrader.Data
                     {
                         try
                         {
-                            var testDate = bars.Date[index];
+                            var testDate = Bars.Date[index];
                             if (testDate > new DateTime(2025,1,1) ) {
-                                var testClose = bars.Close[index];
+                                var testClose = Bars.Close[index];
                             }
                             updateCommand.Parameters["@YahooCode"].Value = YahooCode ?? "";
-                            updateCommand.Parameters["@Date"].Value = bars.Date[index].Ticks;
-                            updateCommand.Parameters["@Open"].Value = bars.Open[index];
-                            updateCommand.Parameters["@High"].Value = bars.High[index];
-                            updateCommand.Parameters["@Low"].Value = bars.Low[index];;
-                            updateCommand.Parameters["@Close"].Value = bars.Close[index];
-                            updateCommand.Parameters["@Volume"].Value = bars.Volume[index];
+                            updateCommand.Parameters["@Date"].Value = Bars.Date[index].Ticks;
+                            updateCommand.Parameters["@Open"].Value = Bars.Open[index];
+                            updateCommand.Parameters["@High"].Value = Bars.High[index];
+                            updateCommand.Parameters["@Low"].Value = Bars.Low[index];;
+                            updateCommand.Parameters["@Close"].Value = Bars.Close[index];
+                            updateCommand.Parameters["@Volume"].Value = Bars.Volume[index];
                             updateCommand.Parameters["@Interim"].Value = interim[index] ? 1 : 0;
                             updateCommand.Parameters["@Id"].Value = (int) id;
                             // Repository.AddParameters(command, tableColumns, bar, true);
@@ -441,12 +441,12 @@ namespace OpenTrader.Data
                             // Repository.AddParameters(command, tableColumns, bar);
                             lineNumber = 336;
                             insertCommand.Parameters["@YahooCode"].Value = YahooCode ?? "";
-                            insertCommand.Parameters["@Date"].Value = bars.Date[index].Ticks; 
-                            insertCommand.Parameters["@Open"].Value = bars.Open[index];
-                            insertCommand.Parameters["@High"].Value = bars.High[index];
-                            insertCommand.Parameters["@Low"].Value = bars.Low[index];
-                            insertCommand.Parameters["@Close"].Value = bars.Close[index];
-                            insertCommand.Parameters["@Volume"].Value = bars.Volume[index];
+                            insertCommand.Parameters["@Date"].Value = Bars.Date[index].Ticks; 
+                            insertCommand.Parameters["@Open"].Value = Bars.Open[index];
+                            insertCommand.Parameters["@High"].Value = Bars.High[index];
+                            insertCommand.Parameters["@Low"].Value = Bars.Low[index];
+                            insertCommand.Parameters["@Close"].Value = Bars.Close[index];
+                            insertCommand.Parameters["@Volume"].Value = Bars.Volume[index];
                             insertCommand.Parameters["@Interim"].Value = interim[index] ? 1 : 0;
                         }
                         catch (Exception e)
@@ -488,6 +488,83 @@ namespace OpenTrader.Data
                 if(CodeFileStreamWriter != null)
                     CodeFileStreamWriter.Close();
             }
+        }
+
+        // Removes bars from `from` to `to` (inclusive, by calendar date) from memory only
+        public void ClearBarsInMemory(DateTime from, DateTime to)
+        {
+            var first = from.Date;
+            var last = to.Date;
+
+            for (int i = Bars.Count - 1; i >= 0; i--)
+            {
+                var d = Bars.Date[i].Date;
+                if (d >= first && d <= last)
+                {
+                    Bars.Open.RemoveAt(i);
+                    Bars.Close.RemoveAt(i);
+                    Bars.Low.RemoveAt(i);
+                    Bars.High.RemoveAt(i);
+                    Bars.Volume.RemoveAt(i);
+                    Bars.Date.RemoveAt(i);
+                    interim.RemoveAt(i);
+                    barId.RemoveAt(i);
+                }
+            }
+
+            mCache.Clear();
+        }
+
+        // Deletes the same range from the bars table
+        public void DeleteBarsFromDatabase(DateTime from, DateTime to)
+        {
+            var command = Repository.Connection.CreateCommand();
+            command.CommandText = "DELETE FROM bars WHERE yahoo_code = @YahooCode AND date >= @From AND date < @To";
+            command.Parameters.AddWithValue("@YahooCode", YahooCode ?? "");
+            command.Parameters.AddWithValue("@From", from.Date.Ticks);
+            command.Parameters.AddWithValue("@To", to.Date.AddDays(1).Ticks);
+            command.ExecuteNonQuery();
+            command.Dispose();
+        }
+
+        // Deletes the bars on the given dates from memory and from the bars table
+        public void DeleteBars(IEnumerable<DateTime> dates)
+        {
+            var wanted = new HashSet<DateTime>();
+            foreach (var d in dates)
+                wanted.Add(d.Date);
+
+            for (int i = Bars.Count - 1; i >= 0; i--)
+            {
+                if (wanted.Contains(Bars.Date[i].Date))
+                {
+                    Bars.Open.RemoveAt(i);
+                    Bars.Close.RemoveAt(i);
+                    Bars.Low.RemoveAt(i);
+                    Bars.High.RemoveAt(i);
+                    Bars.Volume.RemoveAt(i);
+                    Bars.Date.RemoveAt(i);
+                    interim.RemoveAt(i);
+                    barId.RemoveAt(i);
+                }
+            }
+            mCache.Clear();
+
+            var connection = Repository.Connection;
+            var transaction = connection.BeginTransaction();
+            var command = connection.CreateCommand();
+            command.CommandText = "DELETE FROM bars WHERE yahoo_code = @YahooCode AND date >= @From AND date < @To";
+            command.Parameters.AddWithValue("@YahooCode", YahooCode ?? "");
+            command.Parameters.AddWithValue("@From", 0L);
+            command.Parameters.AddWithValue("@To", 0L);
+            foreach (var day in wanted)
+            {
+                command.Parameters["@From"].Value = day.Ticks;
+                command.Parameters["@To"].Value = day.AddDays(1).Ticks;
+                command.ExecuteNonQuery();
+            }
+            transaction.Commit();
+            command.Dispose();
         }
 
         public static List<DataFile> GetAll()
@@ -719,16 +796,16 @@ namespace OpenTrader.Data
         public void ReadBarsFromFile()
         {
             mCache.Clear();
-            bars.Clear();
+            Bars.Clear();
             barId.Clear();
             interim.Clear();
 
-            Bar.GetYahooCode(this.YahooCode, bars, interim, barId);
+            Bar.GetYahooCode(this.YahooCode, Bars, interim, barId);
         }
 
         void ConvertBarsToWeeks()
         {
-            DateTime currentWeek = bars.Date[0];
+            DateTime currentWeek = Bars.Date[0];
 
             // This week starts on Monday
             if( currentWeek.DayOfWeek == DayOfWeek.Sunday )
@@ -740,14 +817,14 @@ namespace OpenTrader.Data
                 currentWeek = currentWeek.AddDays(1- (int)currentWeek.DayOfWeek);
             }
 
-            double open=bars.Open[0], high=bars.High[0], low=bars.Low[0], close=bars.Close[0], volume=bars.Volume[0];
+            double open=Bars.Open[0], high=Bars.High[0], low=Bars.Low[0], close=Bars.Close[0], volume=Bars.Volume[0];
 
-            for(int i=1; i<bars.Count;i++)
+            for(int i=1; i<Bars.Count;i++)
             {
-                if((bars.Date[i] - currentWeek).TotalDays > 6)
+                if((Bars.Date[i] - currentWeek).TotalDays > 6)
                 {
                     weekBars.Add(currentWeek, open, high, low, close, volume);
-                    currentWeek = bars.Date[i];
+                    currentWeek = Bars.Date[i];
                     if (currentWeek.DayOfWeek == DayOfWeek.Sunday)
                     {
                         currentWeek = currentWeek.AddDays(-6);
@@ -756,21 +833,21 @@ namespace OpenTrader.Data
                     else
                     {
                         currentWeek = currentWeek.AddDays(1-(int)currentWeek.DayOfWeek);
-                        open = bars.Open[i];
-                        high = bars.High[i]; 
-                        low = bars.Low[i];
-                        close = bars.Close[i];
-                        volume = bars.Volume[i];
+                        open = Bars.Open[i];
+                        high = Bars.High[i]; 
+                        low = Bars.Low[i];
+                        close = Bars.Close[i];
+                        volume = Bars.Volume[i];
                     }
                 }
                 else
                 {
-                    if ( high < bars.High[i] )
-                        high = bars.High[i];
-                    if( low > bars.Low[i] )
-                        low = bars.Low[i];
-                    close = bars.Close[i];
-                    volume += bars.Volume[i];
+                    if ( high < Bars.High[i] )
+                        high = Bars.High[i];
+                    if( low > Bars.Low[i] )
+                        low = Bars.Low[i];
+                    close = Bars.Close[i];
+                    volume += Bars.Volume[i];
                 }
             }
 

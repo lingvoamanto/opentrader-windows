@@ -1,17 +1,15 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
 using System.Reflection;
-#if __MACOS__
-using Foundation;
-using AppKit;
-#endif
 
 namespace OpenTrader
 {
     public class Optimisation
     {
-        public List<Phenotype> GenePool;
-        public List<Phenotype> Offspring;
+        public readonly List<Phenotype> GenePool;
+        private readonly List<Phenotype> Offspring;
         public List<StrategyParameter> Parameters;
 
         private TraderBook traderbook;
@@ -24,7 +22,25 @@ namespace OpenTrader
         MethodInfo? fitnessMethod;
         PropertyInfo? fitnessProperty;
 
+        private readonly Random random = new Random();   // .NET 6+: could use Random.Shared instead
+        private const int MaxAttemptsPerSlot = 20;       // my addition: guards against endless loops
 
+        private readonly Stopwatch stopwatch = new Stopwatch();
+        private const int ProgressSteps = 5;      // progress lines per seeding or generation
+        private int currentGeneration;
+        private int lastAttempts;
+
+        private static string FormatTime(TimeSpan t)
+        {
+            return t.ToString(t.TotalHours >= 1 ? @"h\:mm\:ss" : @"m\:ss");
+        }
+
+        private static string Describe(Exception e)
+        {
+            if (e is TargetInvocationException && e.InnerException != null)
+                e = e.InnerException;
+            return e.Message;
+        }
 
         public Optimisation(TraderBook traderbook)
         {
@@ -39,21 +55,23 @@ namespace OpenTrader
                 MutationRate = traderbook.doubleProperty("MutationRate");
                 MaxGenerations = traderbook.intProperty("MaxGenerations");
             }
-            catch
+            catch (Exception e)
             {
-                throw new Exception(); 
+                throw new InvalidOperationException("Optimisation settings are missing or invalid: " + e.Message, e);
             }
 
-            fitnessMethod = traderbook.TraderScript.GetType().GetMethod("GetFitness", new Type[] { typeof(Phenotype) });
-            if(fitnessMethod != null && fitnessMethod.ReturnType != typeof(double))
-                throw new Exception();
+            Type scriptType = traderbook.TraderScript.GetType();
 
-            fitnessProperty = traderbook.TraderScript.GetType().GetProperty("Fitness");
-            if (fitnessProperty!= null && fitnessProperty.PropertyType != typeof(double))
-                throw new Exception();
+            fitnessMethod = scriptType.GetMethod("GetFitness", new Type[] { typeof(Phenotype) });
+            if (fitnessMethod != null && fitnessMethod.ReturnType != typeof(double))
+                throw new InvalidOperationException("GetFitness(Phenotype) must return double.");
 
-            if ( fitnessMethod == null && fitnessProperty == null )
-                throw new Exception();
+            fitnessProperty = scriptType.GetProperty("Fitness");
+            if (fitnessProperty != null && fitnessProperty.PropertyType != typeof(double))
+                throw new InvalidOperationException("The Fitness property must be of type double.");
+
+            if (fitnessMethod == null && fitnessProperty == null)
+                throw new InvalidOperationException("The script needs a GetFitness(Phenotype) method or a Fitness property.");
 
             GenePool = new List<Phenotype>();
             Offspring = new List<Phenotype>();
@@ -61,157 +79,145 @@ namespace OpenTrader
 
         public void Optimise()
         {
-            // Remember the cursor, and then change it to a watch
-            // Gdk.CursorType storedCursorType = traderbook.TraderParent.CursorType;
-            // traderbook.TraderParent.CursorType = Gdk.CursorType.Watch;
-
+            stopwatch.Restart();
             try
             {
+                traderbook.LogWriteLine($"Optimising: pool of {GenePoolSize}, {OffspringSize} children a generation, up to {MaxGenerations} generations");
                 Seed();
+                traderbook.LogWriteLine($"Seeded {GenePool.Count} individuals, best fitness {GenePool[0].Fitness:0.####} ({FormatTime(stopwatch.Elapsed)})");
+
                 for (int generation = 0; generation < MaxGenerations; generation++)
                 {
+                    currentGeneration = generation;
                     NextGeneration();
-
                     SelectFittest();
-                    // System.GC.Collect();
-                    traderbook.LogWriteLine("Optimised generation " + generation.ToString());
-#if __MACOS__
-                    NSRunLoop.Current.RunUntil(NSDate.Now.AddSeconds(1.0));
-#endif
+
+                    int joined = GenePool.Count(p => Offspring.Contains(p));
+                    TimeSpan elapsed = stopwatch.Elapsed;
+                    TimeSpan remaining = TimeSpan.FromTicks(elapsed.Ticks / (generation + 1) * (MaxGenerations - generation - 1));
+
+                    traderbook.LogWriteLine(
+                        $"Generation {generation + 1}/{MaxGenerations}: best {GenePool[0].Fitness:0.####}, " +
+                        $"average {GenePool.Average(p => p.Fitness):0.####}, " +
+                        $"{Offspring.Count} children scored from {lastAttempts} attempts, {joined} joined the pool, " +
+                        $"elapsed {FormatTime(elapsed)}, about {FormatTime(remaining)} to go");
                 }
 
-                // Now tell the best one
+                // Re-run the best one so the script is left holding its parameters
                 GetFitness(GenePool[0]);
+                traderbook.RunTraderScript();                 // run the script with the best parameters
+                traderbook.ChartControl?.BuildParameters();   // rebuild the parameter boxes so they show the new values
+                traderbook.ChartControl?.UpdateChartLayout(); // ask the chart itself to redraw
+                traderbook.LogWriteLine($"Finished in {FormatTime(stopwatch.Elapsed)}, best fitness {GenePool[0].Fitness:0.####}");
             }
-            catch(Exception debugException)
+            catch (Exception e)
             {
-                System.Diagnostics.StackTrace stack = new System.Diagnostics.StackTrace(debugException, true);
-                string stringLineNumber = stack.GetFrame(0).GetFileLineNumber().ToString();
-                string message = "(" + stringLineNumber + ") " + debugException.Message;
-
-                traderbook.LogWriteLine("Error optimising (Optimise) " + message);
+                traderbook.LogWriteLine("Error optimising (Optimise) " + e);
             }
-
-            // Put the cursor back, it was probably an arrow
-            // traderbook.TraderParent.CursorType = storedCursorType;
         }
-
-
-
 
         public void SelectFittest()
         {
-#if __MACOS__
-            if ((NSApplication.SharedApplication.Delegate as AppDelegate).IsProfiling)
-                (NSApplication.SharedApplication.Delegate as AppDelegate).ProfileStack.Push(
-                "Optimisation", "SelectFittest");
-#endif
-#if __WINDOWS__
             if (MainWindow.IsProfiling)
                 MainWindow.ProfileStack.Push("Optimisation", "SelectFittest");
-#endif
-            traderbook.LogWriteLine("(SelectFittest) Begin" );
-            List<Phenotype> NewPopulation = new List<Phenotype>();
-
-            foreach (Phenotype individual in GenePool)
+            try
             {
-                int index = NewPopulation.FindIndex(p => p.Matches(individual));
-                if (index == -1)
+                traderbook.LogWriteLine("(SelectFittest) Begin");
+
+                var unique = new List<Phenotype>();
+                foreach (Phenotype individual in GenePool.Concat(Offspring))
                 {
-                    index = NewPopulation.FindIndex(p => p.Fitness < individual.Fitness);
-                    if (index == -1)
-                        NewPopulation.Add(individual);
-                    else
-                        NewPopulation.Insert(index, individual);
+                    if (!unique.Exists(p => p.Matches(individual)))
+                        unique.Add(individual);
                 }
 
-            }
+                // OrderByDescending is stable, so pool members still win ties, as before
+                List<Phenotype> fittest = unique.OrderByDescending(p => p.Fitness).Take(GenePoolSize).ToList();
 
-            foreach (Phenotype individual in Offspring)
+                GenePool.Clear();
+                GenePool.AddRange(fittest);
+
+                traderbook.LogWriteLine("(SelectFittest) End");
+            }
+            finally
             {
-                int index = NewPopulation.FindIndex(p => p.Matches(individual));
-                if (index == -1)
-                {
-                    index = NewPopulation.FindIndex(p => p.Fitness < individual.Fitness);
-                    if (index == -1)
-                        NewPopulation.Add(individual);
-                    else
-                        NewPopulation.Insert(index, individual);
-                }
+                if (MainWindow.IsProfiling)
+                    MainWindow.ProfileStack.Pop();
             }
-
-            int Count = Math.Min(GenePoolSize, NewPopulation.Count);
-            GenePool.Clear();
-            for (int i = 0; i < Count; i++)
-                GenePool.Add(NewPopulation[i]);
-
-            traderbook.LogWriteLine("(SelectFittest) End");
-
-#if __MACOS__
-            if ((NSApplication.SharedApplication.Delegate as AppDelegate).IsProfiling)
-                (NSApplication.SharedApplication.Delegate as AppDelegate).ProfileStack.Pop();
-#endif
-#if __WINDOWS__
-            if (MainWindow.IsProfiling)
-                MainWindow.ProfileStack.Pop();
-#endif
         }
 
         public void Seed()
         {
             traderbook.LogWriteLine("(Seed) Begin");
-            // Seed them all
-            for (int i = 0; i < GenePoolSize;)
+
+            int attempts = 0;
+            int maxAttempts = GenePoolSize * MaxAttemptsPerSlot;
+            int step = Math.Max(1, GenePoolSize / ProgressSteps);
+
+            while (GenePool.Count < GenePoolSize && attempts++ < maxAttempts)
             {
                 Phenotype individual = Phenotype.Seed(Parameters);
 
-                int index = GenePool.FindIndex(p => p.Matches(individual));
-                if (index == -1)
+                if (GenePool.Exists(p => p.Matches(individual)))
+                    continue;
+
+                try
                 {
                     GetFitness(individual);
-                    if (!double.IsNaN(individual.Fitness))
-                    {
-                        GenePool.Add(individual);
-                    }
                 }
-                i++;
+                catch (Exception e)
+                {
+                    traderbook.LogWriteLine("Error optimising (Seed) " + Describe(e));
+                    continue;
+                }
+
+                if (!double.IsNaN(individual.Fitness))
+                {
+                    GenePool.Add(individual);
+                    if (GenePool.Count % step == 0)
+                        traderbook.LogWriteLine($"  Seeding: {GenePool.Count}/{GenePoolSize} ({attempts} attempts, {FormatTime(stopwatch.Elapsed)})");
+                }
             }
+
+            if (GenePool.Count == 0)
+                throw new InvalidOperationException("Seeding produced no individuals with a usable fitness.");
+
+            GenePool.Sort((a, b) => b.Fitness.CompareTo(a.Fitness));
             traderbook.LogWriteLine("(Seed) End");
-            // Order by fitness
         }
 
         public void GetFitness(Phenotype phenotype)
         {
-            // traderbook.WriteLog("(GetFitness) Begin");
-
-
-            traderbook.ClearCache();
             if (fitnessMethod != null)
             {
-                phenotype.Fitness = (double) fitnessMethod.Invoke(traderbook.TraderScript, new object[] { phenotype});
+                traderbook.ClearCache();
+                phenotype.Fitness = (double)fitnessMethod.Invoke(traderbook.TraderScript, new object[] { phenotype });
             }
-            else if (fitnessProperty != null) 
+            else if (fitnessProperty != null)
             {
-                int count = Parameters.Count;
-
-                for (int i = 0; i < count; i++)
+                // Pausing stops each parameter assignment from re-running the script;
+                // we run it once, after all the values are in.
+                bool wasPaused = traderbook.DrawingPaused;
+                traderbook.DrawingPaused = true;
+                try
                 {
-                    Parameters[i].Value = phenotype.Chromosomes[i];
+                    for (int i = 0; i < Parameters.Count; i++)
+                        Parameters[i].Value = phenotype.Chromosomes[i];
+
+                    // Run() clears the bar cache itself, and skips RunTraderScript's chart redraw
+                    traderbook.TraderScript.Run();
+                    phenotype.Fitness = (double)fitnessProperty.GetValue(traderbook.TraderScript, null);
                 }
-                phenotype.Fitness = (double) fitnessProperty.GetValue(traderbook.TraderScript, null);
+                finally
+                {
+                    traderbook.DrawingPaused = wasPaused;
+                }
             }
-#if __MACOS__
-            NSRunLoop.Current.RunUntil(NSDate.Now.AddSeconds(.15));
-#endif
-            traderbook.LogWriteLine("(GetFitness) End");
         }
 
         public void ShowSolution()
         {
             // traderbook.Section.AppendPage( new OptimisationView(Parameters,GenePool), new Label("Genetic") ); 
-#if __WINDOWS__
-
-#endif
         }
 
         public double TotalFitness
@@ -241,55 +247,52 @@ namespace OpenTrader
 
         public void NextGeneration()
         {
-#if __MACOS__
-            if ((NSApplication.SharedApplication.Delegate as AppDelegate).IsProfiling)
-                (NSApplication.SharedApplication.Delegate as AppDelegate).ProfileStack.Push(
-                "Optimisation", "NextGeneration");
-#endif
-#if __WINDOWS__
             if (MainWindow.IsProfiling)
                 MainWindow.ProfileStack.Push("Optimisation", "NextGeneration");
-#endif
-            traderbook.LogWrite("(NextGeneration) Begin");
-            double totalfitness = TotalFitness;
-
-            for (int i = 0; i < OffspringSize;)
+            try
             {
-                // choose a couple of random parents
-                Random random = new Random();
-                // Phenotype father = FindWeighted( random.NextDouble() * totalfitness );
-                // Phenotype mother = FindWeighted( random.NextDouble() * totalfitness );			
-                Phenotype father = GenePool[(int)(random.NextDouble() * (GenePool.Count - 1.0))];
-                Phenotype mother = GenePool[(int)(random.NextDouble() * (GenePool.Count - 1.0))];
+                Offspring.Clear();
 
-                Phenotype offspring = Phenotype.Reproduce(father, mother, MutationRate);
-                int index = Offspring.FindIndex(p => p.Matches(offspring));
-                if (index == -1)
+                int attempts = 0;
+                int maxAttempts = OffspringSize * MaxAttemptsPerSlot;
+                int step = Math.Max(1, OffspringSize / ProgressSteps);
+
+                while (Offspring.Count < OffspringSize && attempts++ < maxAttempts)
                 {
+                    Phenotype father = GenePool[random.Next(GenePool.Count)];
+                    Phenotype mother = GenePool[random.Next(GenePool.Count)];
+
+                    Phenotype offspring = Phenotype.Reproduce(father, mother, MutationRate);
+
+                    // Skip repeats before paying for a fitness run
+                    if (GenePool.Exists(p => p.Matches(offspring)) || Offspring.Exists(p => p.Matches(offspring)))
+                        continue;
+
                     try
                     {
                         GetFitness(offspring);
                         if (!double.IsNaN(offspring.Fitness))
                         {
                             Offspring.Add(offspring);
-                            i++;
+                            if (Offspring.Count % step == 0)
+                                traderbook.LogWriteLine($"  Generation {currentGeneration + 1}: {Offspring.Count}/{OffspringSize} children scored ({FormatTime(stopwatch.Elapsed)})");
                         }
                     }
                     catch (Exception e)
                     {
-                        traderbook.LogWriteLine("Error optimising (NextGeneration) "+e.Message);                   
+                        traderbook.LogWriteLine("Error optimising (NextGeneration) " + Describe(e));
                     }
                 }
+
+                lastAttempts = Math.Min(attempts, maxAttempts);
+                if (Offspring.Count < OffspringSize)
+                    traderbook.LogWriteLine($"  Generation {currentGeneration + 1}: only {Offspring.Count} of {OffspringSize} children found in {lastAttempts} attempts, so the pool may have converged");
             }
-            // traderbook.WriteLog("(NextGeneration) End");
-#if __MACOS__
-            if ((NSApplication.SharedApplication.Delegate as AppDelegate).IsProfiling)
-                (NSApplication.SharedApplication.Delegate as AppDelegate).ProfileStack.Pop();
-#endif
-#if __WINDOWS__
-            if (MainWindow.IsProfiling)
-                MainWindow.ProfileStack.Pop();
-#endif
+            finally
+            {
+                if (MainWindow.IsProfiling)
+                    MainWindow.ProfileStack.Pop();
+            }
         }
     }
 

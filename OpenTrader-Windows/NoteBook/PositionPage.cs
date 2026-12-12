@@ -398,10 +398,34 @@ namespace OpenTrader
             });
 
             mTreeView.ItemsSource = mPositions;
-			
-			ScrollViewer scrolledwindow = new ScrollViewer();
-			scrolledwindow.Content = mTreeView;
-		}
+            mTreeView.ClipboardCopyMode = DataGridClipboardCopyMode.IncludeHeader;
+
+            Button copyButton = new Button
+            {
+                Content = "Copy grid",
+                Margin = new System.Windows.Thickness(4),
+                Padding = new System.Windows.Thickness(8, 2, 8, 2),
+                HorizontalAlignment = System.Windows.HorizontalAlignment.Left
+            };
+            copyButton.Click += CopyGrid;
+
+            ScrollViewer scrolledwindow = new ScrollViewer();
+            scrolledwindow.Content = mTreeView;
+
+            DockPanel dock = new DockPanel();
+            DockPanel.SetDock(copyButton, Dock.Top);
+            dock.Children.Add(copyButton);
+            dock.Children.Add(scrolledwindow);
+            this.Children.Add(dock);
+        }
+
+        void CopyGrid(object sender, System.Windows.RoutedEventArgs e)
+        {
+            mTreeView.Focus();
+            mTreeView.SelectAllCells();
+            System.Windows.Input.ApplicationCommands.Copy.Execute(null, mTreeView);
+            mTreeView.UnselectAllCells();
+        }
 
 #endif
 

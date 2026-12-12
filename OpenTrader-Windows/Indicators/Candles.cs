@@ -306,12 +306,12 @@ int period
                 (Find_3InsideDown, "3Inside-"),
                 (Find_3InsideUp, "3Inside"),
                 (Find_3OutsideDown,"3Outside-"),
-                (Find_3OutsideUp,"3Outside-"),
+                (Find_3OutsideUp,"3Outside"),
                 (Find_3LineStrikeBearish,"3LineStrike-"),
                 (Find_3LineStrikeBullish,"3LineStrike"),
                 (Find_3MethodsFalling,"3Methods-"),
                 (Find_3MethodsRising,"3Methods"),
-                (Find_3StarsSouth, "3Stars-"),
+                (Find_3StarsSouth, "3StarsSouth"),
                 (Find_3WhiteSoldiers, "3WhiteSoldiers"),
                 (Find_AbandonedBabyBearish,"AbandonedBaby-"),
                 (Find_AbandonedBabyBullish,"AbandonedBaby"),
@@ -323,6 +323,7 @@ int period
                 (Find_BreakawayBearish, "Breakaway-"),
                 (Find_BreakawayBullish, "Breakaway"),
                 (Find_ConcealingBabySwallow, "ConcealBabySwallow"),
+                (Find_DarkCloudCover, "DarkCloudCover"),
                 (Find_Deliberation,"Deliberation"),
                 (Find_DojiStarBearish, "DojiStar-"),
                 (Find_DojiStarBullish, "DojiStar"),
@@ -362,32 +363,31 @@ int period
                 // (Find_UpsideGap2Crows, "Gap2Crows"),
             };
         }
-#endregion Constructors
+        #endregion Constructors
 
-#region Candle helpers
+        #region Candle helpers
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         bool IsBlackMarubozu(int i)
         {
-            return IsBodyLong(i) && high[i] == close[i] && low[i] == open[i];
+            return IsBodyLong(i) && high[i] == open[i] && low[i] == close[i];
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         bool IsWhiteMarubozu(int i)
         {
-            return IsBodyLong(i) && high[i] == open[i] && low[i] == close[i];
+            return IsBodyLong(i) && high[i] == close[i] && low[i] == open[i];
         }
-
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         bool IsBlack(int i)
         {
-            return close[i] > open[i];
+            return open[i] > close[i];
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         bool IsWhite(int i)
         {
-            return open[i] > close[i];
+            return close[i] > open[i];
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -431,18 +431,19 @@ int period
             if (sma == null)
                 return false;
 
+            int downs = 0;
             if (sma[i] < sma[i - 1])
-                count += 1;
+                downs += 1;
             if (sma[i - 1] < sma[i - 2])
-                count += 1;
+                downs += 1;
             if (sma[i - 2] < sma[i - 3])
-                count += 1;
+                downs += 1;
             if (sma[i - 3] < sma[i - 4])
-                count += 1;
+                downs += 1;
             if (sma[i - 4] < sma[i - 5])
-                count += 1;
+                downs += 1;
 
-            return count >= 4;
+            return downs >= 4;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -454,26 +455,25 @@ int period
             if (sma == null)
                 return false;
 
+            int ups = 0;
             if (sma[i] > sma[i - 1])
-                count += 1;
+                ups += 1;
             if (sma[i - 1] > sma[i - 2])
-                count += 1;
+                ups += 1;
             if (sma[i - 2] > sma[i - 3])
-                count += 1;
+                ups += 1;
             if (sma[i - 3] > sma[i - 4])
-                count += 1;
+                ups += 1;
             if (sma[i - 4] > sma[i - 5])
-                count += 1;
+                ups += 1;
 
-            return count >= 4;
+            return ups >= 4;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         bool IsDoji(int i)
         {
-            // Allow a few pennies between the opening and closing prices so as not to exclude too many patterns
-            // Shadow length doesn't matter
-            return body[i] <= Math.Log(close[i]) && body[i] <= smaBodyVeryShort[i] * candleSettings[(int) CandleSettingType.BodyVeryShort].Factor ;
+            return body[i] <= smaBodyVeryShort[i - 1] * candleSettings[(int)CandleSettingType.BodyVeryShort].Factor;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -519,10 +519,9 @@ int period
         {
             return
                 // Gaps down from the prior day and forms a black candle
-                high[i - 2] < low[i - 1] && IsBlack(i - 1)
-
+                high[i - 1] < low[i - 2] && IsBlack(i - 1)
                 // A lower high forms on the second black candle
-                && high[i] < high[i - 1]
+                && IsBlack(i) && high[i] < high[i - 1]
                 ? IsDownwardTrend(i - 2) : false;
         }
 
@@ -562,7 +561,7 @@ int period
             {
                 if (Is2Crows(i))
                 {
-                    results.Add((name: name, bar: i));
+                    results.Add((name: "2Crows", bar: i));
                 }
             }
 
@@ -718,40 +717,41 @@ int period
         bool Is3LineStrikeBullish(int i)
         {
             return
-                IsBlack(i)
-                && IsWhite(i - 1)
-                && IsWhite(i - 2)
-                && IsWhite(i - 3) && close[i] < open[i - 1] && open[i] > close[i - 3] && open[i - 1] < close[i - 2] && close[i - 2] < close[i - 3]
-                ? IsDownwardTrend(i - 4) : false;
+                // Three white candles with rising closes
+                IsWhite(i - 3) && IsWhite(i - 2) && IsWhite(i - 1)
+                && close[i - 2] > close[i - 3] && close[i - 1] > close[i - 2]
+                // A black candle that opens above the last close and closes below the first open
+                && IsBlack(i) && open[i] > close[i - 1] && close[i] < open[i - 3]
+                ? IsUpwardTrend(i - 4) : false;
         }
 
         public List<(string name, int bar)> Find_3LineStrikeBullish(int startIdx = 0)
         {
             var results = new List<(string name, int bar)>();
 
-            for (int i = Math.Max(startIdx < 0 ? close.Length-startIdx : startIdx, LookBack_3LineStrikeBullish()); i < close.Length; i++)
+            for (int i = Math.Max(startIdx < 0 ? close.Length + startIdx : startIdx, LookBack_3LineStrikeBullish()); i < close.Length; i++)
             {
                 if (Is3LineStrikeBullish(i))
                 {
-                    results.Add((name: "3LineStrike-", bar: i));
+                    results.Add((name: "3LineStrike", bar: i));
                 }
             }
 
             return results;
         }
-#endregion 3LineStrikeBullish
+        #endregion 3LineStrikeBullish
 
-#region 3MethodsFalling
+        #region 3MethodsFalling
         const int Candles_3MethodsFalling = 5;
 
         bool Is3MethodsFalling(int i)
         {
             return
-                IsBlack(i-4) && IsSizeLong(i-4)
-                && IsWhite(i-3) && high[i - 3] < high[i - 4] && low[i - 3] > low[i - 4] 
-                && high[i-2] < high[i-4] && low[i-2] > low[i-4] && close[i-2] > close[i-3]
-                && IsWhite(i-1) && high[i - 1] < high[i - 1] && low[i - 1] > low[i - 4] && close[i - 1] > close[i - 2]
-                && IsBlack(i) && IsSizeLong(i,5) && close[i] < close[i-4] 
+                IsBlack(i - 4) && IsSizeLong(i - 4)
+                && IsWhite(i - 3) && high[i - 3] < high[i - 4] && low[i - 3] > low[i - 4]
+                && high[i - 2] < high[i - 4] && low[i - 2] > low[i - 4] && close[i - 2] > close[i - 3]
+                && IsWhite(i - 1) && high[i - 1] < high[i - 4] && low[i - 1] > low[i - 4] && close[i - 1] > close[i - 2]
+                && IsBlack(i) && IsSizeLong(i, 4) && close[i] < close[i - 4]
                 ? IsDownwardTrend(i - Candles_3MethodsFalling) : false;
         }
 
@@ -780,8 +780,8 @@ int period
                 IsWhite(i - 4) && IsSizeLong(i - 4)
                 && IsBlack(i - 3) && high[i - 3] < high[i - 4] && low[i - 3] > low[i - 4]
                 && high[i - 2] < high[i - 4] && low[i - 2] > low[i - 4] && close[i - 2] < close[i - 3]
-                && IsBlack(i - 1) && high[i - 1] < high[i - 1] && low[i - 1] > low[i - 4] && close[i - 1] < close[i - 2]
-                && IsWhite(i) && IsSizeLong(i, 5) && close[i] > close[i - 4]
+                && IsBlack(i - 1) && high[i - 1] < high[i - 4] && low[i - 1] > low[i - 4] && close[i - 1] < close[i - 2]
+                && IsWhite(i) && IsSizeLong(i, 4) && close[i] > close[i - 4]
                 ? IsUpwardTrend(i - Candles_3MethodsRising) : false;
         }
 
@@ -789,9 +789,9 @@ int period
         {
             var results = new List<(string name, int bar)>();
 
-            for (int i = Math.Max(startIdx < 0 ? close.Length - startIdx : startIdx, LookBack(Candles_3MethodsRising)); i < close.Length; i++)
+            for (int i = Math.Max(startIdx < 0 ? close.Length + startIdx : startIdx, LookBack(Candles_3MethodsRising)); i < close.Length; i++)
             {
-                if (Is3MethodsFalling(i))
+                if (Is3MethodsRising(i))
                 {
                     results.Add((name: "3Methods", bar: i));
                 }
@@ -799,9 +799,9 @@ int period
 
             return results;
         }
-#endregion 3MethodsRising
+        #endregion 3MethodsRising
 
-#region 3OutsideDown
+        #region 3OutsideDown
         int LookBack_3OutsideDown()
         {
             return 2 + Math.Max(emaPeriod, smaPeriod);
@@ -812,11 +812,10 @@ int period
             return
                 // First day: A white candle
                 IsWhite(i - 2)
-                // Second day: A black candle opens higher and closes lower than the prior candles body, engulfing it
-                && IsBlack(i - 1) && open[i - 1] > open[i - 2] && close[i - 1] < open[i - 2]
+                // Second day: A black candle opens above the prior body and closes below it, engulfing it
+                && IsBlack(i - 1) && open[i - 1] > close[i - 2] && close[i - 1] < open[i - 2]
                 // Last day: A candle with a lower close
                 && close[i] < close[i - 1]
-                // An upward trend leading to the start of the candle pattern
                 ? IsUpwardTrend(i - 3) : false;
         }
 
@@ -908,10 +907,12 @@ int period
         bool Is3WhiteSoldiers(int i)
         {
             return
-                // Three days: Tall white candles with higher closes and p;rice that opens within the previous body. Price should close near the high each day
-                IsWhite(i-2) && IsBodyLong(i-2) && IsNear(close[i - 2], high[i - 2])
-                && IsWhite(i) && IsBodyLong(i - 1,2) && close[i - 1] > close[i - 2] && open[i-1] > close[i-2] && open[i-1] < close[i-2]  && IsNear(close[i-2],high[i-2])
-                && IsWhite(i) && IsBodyLong(i,3) && close[i] > close[i - 1] && open[i] > close[i - 1] && open[i] < close[i - 1] && IsNear(close[i - 2], high[i - 2])
+                // Three tall white candles with higher closes, each opening within the previous body and closing near its high
+                IsWhite(i - 2) && IsBodyLong(i - 2) && IsNear(close[i - 2], high[i - 2])
+                && IsWhite(i - 1) && IsBodyLong(i - 1, 2) && close[i - 1] > close[i - 2]
+                    && open[i - 1] > open[i - 2] && open[i - 1] < close[i - 2] && IsNear(close[i - 1], high[i - 1])
+                && IsWhite(i) && IsBodyLong(i, 3) && close[i] > close[i - 1]
+                    && open[i] > open[i - 1] && open[i] < close[i - 1] && IsNear(close[i], high[i])
                 ? IsDownwardTrend(i - Candles_3WhiteSoldiers) : false;
         }
 
@@ -1040,21 +1041,23 @@ int period
         {
             return
                 // Candle color: White for all three candles
-                IsWhite(i-2) && IsWhite(i-2) && IsWhite(i)
+                IsWhite(i - 2) && IsWhite(i - 1) && IsWhite(i)
                 // Open: Price must open within the previous body
-                && open[i-1] >= open[i-2] && open[i - 1] <= close[i - 2] && open[i] >= open[i - 1] && open[i] <= close[i - 1]
+                && open[i - 1] >= open[i - 2] && open[i - 1] <= close[i - 2] && open[i] >= open[i - 1] && open[i] <= close[i - 1]
+                // Close: each candle closes higher than the one before (extra, see note above)
+                && close[i - 1] > close[i - 2] && close[i] > close[i - 1]
                 // Shadows: Talls on days two and three
-                && lowerShadow[i-1]+upperShadow[i-1] > lowerShadow[i - 2] + upperShadow[i - 2] && lowerShadow[i] + upperShadow[i] > lowerShadow[i - 1] + upperShadow[i - 1]
-                ? IsUpwardTrend(i - 3) : false;
+                && lowerShadow[i - 1] + upperShadow[i - 1] > lowerShadow[i - 2] + upperShadow[i - 2] && lowerShadow[i] + upperShadow[i] > lowerShadow[i - 1] + upperShadow[i - 1]
+                ? IsUpwardTrend(i - Candles_AdvanceBlock) : false;
         }
 
         public List<(string name, int bar)> Find_AdvanceBlock(int startIdx = 0)
         {
             var results = new List<(string name, int bar)>();
 
-            for (int i = Math.Max(startIdx < 0 ? close.Length - startIdx : startIdx, LookBack(Candles_AdvanceBlock)); i < close.Length; i++)
+            for (int i = Math.Max(startIdx < 0 ? close.Length + startIdx : startIdx, LookBack(Candles_AdvanceBlock)); i < close.Length; i++)
             {
-                if (IsAboveTheStomach(i))
+                if (IsAdvanceBlock(i))
                 {
                     results.Add((name: "AdvanceBlock", bar: i));
                 }
@@ -1062,9 +1065,9 @@ int period
 
             return results;
         }
-#endregion AdvanceBlock
+        #endregion AdvanceBlock
 
-#region BelowTheStomach
+        #region BelowTheStomach
         int LookBack_BelowTheStomach()
         {
             // 2 candle lines
@@ -1075,10 +1078,9 @@ int period
         {
             return
                 // First day: A tall white day
-                IsBodyLong(i-1) && IsWhite(i - 1)
-                // Second day: The candle opens below the middle of the white candle's body and closes at or below the middle too
-                && open[i] < (open[i-1]+close[i-1]) / 2 && close[i] <= (open[i-1] + close[i-1]) / 2 
-                // Downward trend
+                IsBodyLong(i - 1) && IsWhite(i - 1)
+                // Second day: A black candle opening below the middle of the white body and closing at or below the middle too
+                && IsBlack(i) && open[i] < (open[i - 1] + close[i - 1]) / 2 && close[i] <= (open[i - 1] + close[i - 1]) / 2
                 ? IsUpwardTrend(i - 2) : false;
         }
 
@@ -1144,7 +1146,7 @@ int period
                 // A tall white candle with price opening at the low
                 IsWhite(i) && IsBodyLong(i) && low[i] == open[i]
                 // And closing near the high
-                && IsNear(low[i], close[i])
+                && IsNear(high[i], close[i])
                 // Downward trend
                 ? IsDownwardTrend(i - Candles_BeltHoldBullish) : false;
         }
@@ -1258,13 +1260,13 @@ int period
         bool IsConcealingBabySwallow(int i)
         {
             return
-                // First and second day: Two long black candles without any shadows (both are black marubozu candles).
+                // First and second day: Two long black marubozu candles
                 IsBlackMarubozu(i - 3) && IsBlackMarubozu(i - 2)
-                // Third day: A black candle with a tall upper shadow. The candle gaps open downward and yet trades into the body of the prior day.
-                && IsBlack(i-1) && upperShadow[i] > body[i] + lowerShadow[i] && open[i-1] < close[i-2] && high[i-1] < open[i-2] && high[i-1] > close[i-2]
-                // Last day: Another black day that completely engulfs the prior day, including the shadws
-                && IsBlack(i - 1) && low[i] <= low[i-1] && high[i] >= high[i-1]
-                // Downward trendleading to the start of the body pattern
+                // Third day: A black candle with a tall upper shadow that gaps down yet trades into the prior body
+                && IsBlack(i - 1) && upperShadow[i - 1] > body[i - 1] + lowerShadow[i - 1]
+                && open[i - 1] < close[i - 2] && high[i - 1] < open[i - 2] && high[i - 1] > close[i - 2]
+                // Last day: Another black day that completely engulfs the prior day, including the shadows
+                && IsBlack(i) && low[i] <= low[i - 1] && high[i] >= high[i - 1]
                 ? IsDownwardTrend(i - Candles_ConcealingBabySwallow) : false;
         }
 
@@ -1292,27 +1294,32 @@ int period
 
         bool IsDarkCloudCover(int i)
         {
-            return IsWhite(i - 1) && IsBodyLong(i - 1) && IsBlack(i) && open[i] > high[i - 1] && close[i] < (close[i - 1] + open[i - 1]) / 2;
+            return
+                // First day: A tall white candle
+                IsWhite(i - 1) && IsBodyLong(i - 1)
+                // Second day: A black candle that opens above the prior high and closes below the midpoint of the prior body
+                && IsBlack(i) && open[i] > high[i - 1] && close[i] < (open[i - 1] + close[i - 1]) / 2
+                // Upward trend leading to the start of the pattern
+                ? IsUpwardTrend(i - 2) : false;
         }
 
-        public List<(string name, int bar)> Find_DarkCloudCover(int startIdx = 0, int w = 3)
+        public List<(string name, int bar)> Find_DarkCloudCover(int startIdx = 0)
         {
             var results = new List<(string name, int bar)>();
 
-            for (int i = Math.Max(startIdx < 0 ? close.Length - startIdx : startIdx, LookBack_DarkCloudCover()); i < close.Length; i++)
+            for (int i = Math.Max(startIdx < 0 ? close.Length + startIdx : startIdx, LookBack_DarkCloudCover()); i < close.Length; i++)
             {
                 if (IsDarkCloudCover(i))
                 {
-                    if (IsUpwardTrend(i - 1))
-                        results.Add((name: "DarkCloudCover", bar: i));
+                    results.Add((name: "DarkCloudCover", bar: i));
                 }
             }
 
             return results;
         }
-#endregion DarkCloudCover
+        #endregion DarkCloudCover
 
-#region Deliberation
+        #region Deliberation
         int LookBack_Deliberation()
         {
             return 2 + Math.Max(smaPeriod, emaPeriod);
@@ -1321,12 +1328,16 @@ int period
         bool IsDeliberation(int i)
         {
             return
-                IsWhite(i - 2) && IsWhite(i - 1) && IsWhite(i - 2)
+                // Three white candles
+                IsWhite(i - 2) && IsWhite(i - 1) && IsWhite(i)
+                // Each opens and closes higher than the one before
                 && open[i] > open[i - 1] && open[i - 1] > open[i - 2]
                 && close[i] > close[i - 1] && close[i - 1] > close[i - 2]
+                // Two long bodies, then a short body
                 && IsBodyLong(i - 1) && IsBodyLong(i - 2) && IsBodyShort(i)
+                // The third candle opens near the prior close
                 && IsNear(open[i], close[i - 1])
-                ? IsUpwardTrend(i - 2) : false;
+                ? IsUpwardTrend(i - 3) : false;
         }
 
         public List<(string name, int bar)> Find_Deliberation(int startIdx = 0)
@@ -1425,7 +1436,7 @@ int period
         {
             var results = new List<(string name, int bar)>();
 
-            for (int i = Math.Max(startIdx < 0 ? close.Length - startIdx : startIdx, LookBack_DojiStarBullish()); i < close.Length; i++)
+            for (int i = Math.Max(startIdx < 0 ? close.Length + startIdx : startIdx, LookBack_DownsideGap3Methods()); i < close.Length; i++)
             {
                 if (IsDownsideGap3Methods(i))
                 {
@@ -1435,17 +1446,18 @@ int period
 
             return results;
         }
-#endregion DownsideGap3Methods
+        #endregion DownsideGap3Methods
 
-#region EngulfingBearish
+        #region EngulfingBearish
         int LookBack_EngulfingBearish()
         {
             return 1 + Math.Max(smaPeriod, emaPeriod);
         }
+
         bool IsEngulfingBearish(int i)
         {
-            return 
-                IsWhite(i - 1) && IsBlack(i) && close[i] >= open[i - 1] && open[i] <= close[i - 1] 
+            return
+                IsWhite(i - 1) && IsBlack(i) && open[i] >= close[i - 1] && close[i] <= open[i - 1]
                 ? IsUpwardTrend(i - 2) : false;
         }
 
@@ -1476,12 +1488,14 @@ int period
         {
             return 1 + Math.Max(smaPeriod, emaPeriod);
         }
+
         bool IsEngulfingBullish(int i)
         {
-            return 
-                IsBlack(i - 1) && IsWhite(i) && open[i] >= close[i - 1] && close[i] <= open[i - 1]
+            return
+                IsBlack(i - 1) && IsWhite(i) && open[i] <= close[i - 1] && close[i] >= open[i - 1]
                 ? IsDownwardTrend(i - 2) : false;
         }
+
         public List<(string name, int bar)> Find_EngulfingBullish(int startIdx = 0)
         {
             var results = new List<(string name, int bar)>();
@@ -1619,7 +1633,7 @@ int period
 
             for (int i = Math.Max(startIdx, LookBack(Candles_HammerInverted + 1)); i < close.Length; i++)
             {
-                if (IsHammer(i))
+                if (IsHammerInverted(i))
                 {
                     results.Add((name: "Hammer-", bar: i));
                 }
@@ -1665,11 +1679,11 @@ int period
         bool IsIdentical3Crows(int i)
         {
             return
-                // Configuration: Look for three tall black candles,
-                IsBlack(i-2) && IsBodyLong(i-2) && IsBlack(i - 1) && IsBodyLong(i - 1,2) && IsBlack(i) && IsBodyLong(i - 1, 3)
-                // Configuration: the last two each opoen at or near the prior close
-                && IsNear(open[i-1], close[i - 2]) && IsNear(open[i],close[i-1])
-                // Downward trendleading to the start of the body pattern
+                // Configuration: Look for three tall black candles
+                IsBlack(i - 2) && IsBodyLong(i - 2) && IsBlack(i - 1) && IsBodyLong(i - 1, 2) && IsBlack(i) && IsBodyLong(i, 3)
+                // Configuration: the last two each open at or near the prior close
+                && IsNear(open[i - 1], close[i - 2]) && IsNear(open[i], close[i - 1])
+                // Upward trend leading to the start of the pattern
                 ? IsUpwardTrend(i - Candles_Identical3Crows) : false;
         }
 
@@ -1677,7 +1691,7 @@ int period
         {
             var results = new List<(string name, int bar)>();
 
-            for (int i = Math.Max(startIdx, LookBack(Candles_Identical3Crows)); i < close.Length; i++)
+            for (int i = Math.Max(startIdx < 0 ? close.Length + startIdx : startIdx, LookBack(Candles_Identical3Crows)); i < close.Length; i++)
             {
                 if (IsIdentical3Crows(i))
                 {
@@ -1687,9 +1701,9 @@ int period
 
             return results;
         }
-#endregion Identical3Crows
+        #endregion Identical3Crows
 
-#region InNeck
+        #region InNeck
         int Candles_InNeck = 2;
 
         bool IsInNeck(int i)
@@ -1724,10 +1738,10 @@ int period
         bool IsKicking(int i)
         {
             return
-                // First day: A marobozu candle: a tall black candle with no shadows
+                // First day: A black marubozu: a tall black candle with no shadows
                 IsBlack(i - 1) && IsBodyLong(i - 1) && upperShadow[i - 1] <= float.Epsilon && lowerShadow[i - 1] <= float.Epsilon
-                // Second day: Price gaps higher and a white mauboz candle forms: a tall white candle with no shadows
-                && close[i] < close[i - 1] && IsWhite(i - 1) && IsBodyLong(i) && upperShadow[i] <= float.Epsilon && lowerShadow[i - 1] <= float.Epsilon;
+                // Second day: Price gaps higher and a white marubozu forms: a tall white candle with no shadows
+                && IsWhite(i) && open[i] > open[i - 1] && IsBodyLong(i) && upperShadow[i] <= float.Epsilon && lowerShadow[i] <= float.Epsilon;
         }
 
         public List<(string name, int bar)> Find_Kicking(int startIdx = 0)
@@ -1845,16 +1859,16 @@ int period
         bool IsMatHold(int i)
         {
             return
-                // First day: A tall black candle 
+                // First day: A tall white candle
                 IsWhite(i - 4) && IsSizeLong(i - 4)
-                // Second day: A price gap opens upward but closes lower
-                && IsBlack(i-3) && close[i-3] > close[i-4] && open[i-3] > close[i-4] &&  IsBodyShort(i-3)
-                // Third day: Any color, small body closing price easing lower, but body remain above first day
-                && IsBodyShort(i-2) && close[i-2] < close[i-3] && Math.Min(open[i],close[i]) > low[i-4]
-                // Fourth day: A black candle, small body closing price easing lower, but body remain above first day
-                && IsBlack(i-1) && IsBodyShort(i - 1) && close[i - 2] < close[i - 3] && close[i] > low[i - 4]
-                // Fifth day: A white candle with a close above the highs of the prior four candles
-                && IsWhite(i) && close[i] > high[i-1] && close[i] > high[i-2] && close[i] > high[i-3] && close[i] > high[i-4]
+                // Second day: Price gaps up, then a small black candle closes lower
+                && IsBlack(i - 3) && close[i - 3] > close[i - 4] && open[i - 3] > close[i - 4] && IsBodyShort(i - 3)
+                // Third day: Any colour, small body, closing lower, body staying above the first day's low
+                && IsBodyShort(i - 2) && close[i - 2] < close[i - 3] && Math.Min(open[i - 2], close[i - 2]) > low[i - 4]
+                // Fourth day: A small black candle, closing lower, body staying above the first day's low
+                && IsBlack(i - 1) && IsBodyShort(i - 1) && close[i - 1] < close[i - 2] && Math.Min(open[i - 1], close[i - 1]) > low[i - 4]
+                // Fifth day: A white candle closing above the highs of the prior four candles
+                && IsWhite(i) && close[i] > high[i - 1] && close[i] > high[i - 2] && close[i] > high[i - 3] && close[i] > high[i - 4]
                 ? IsUpwardTrend(i - Candles_MatHold) : false;
         }
 
@@ -1996,13 +2010,13 @@ int period
         bool IsStickSandwich(int i)
         {
             return
-                // First day: A tall black candle 
+                // First day: A black candle
                 IsBlack(i - 2)
-                // Second day: A white candle that trades above the close of the first day
-                && IsWhite(i-1) && open[i-1] > high[i-2]
+                // Second day: A white candle that trades above the first day's high
+                && IsWhite(i - 1) && open[i - 1] > high[i - 2]
                 // Third day: A black candle that closes at or near the close of the first day
-                && IsNear(close[i],close[i-2])
-                ? IsDownwardTrend(i - Candles_MatchingLow) : false;
+                && IsBlack(i) && IsNear(close[i], close[i - 2])
+                ? IsDownwardTrend(i - Candles_StickSandwich) : false;
         }
 
         public List<(string name, int bar)> Find_StickSandwich(int startIdx = 0)
@@ -2011,7 +2025,7 @@ int period
 
             for (int i = Math.Max(startIdx < 0 ? close.Length - startIdx : startIdx, LookBack(Candles_StickSandwich)); i < close.Length; i++)
             {
-                if (IsPiercing(i))
+                if (IsStickSandwich(i))
                 {
                     results.Add((name: "StickSandwich", bar: i));
                 }
@@ -2073,7 +2087,7 @@ int period
 
             for (int i = Math.Max(startIdx < 0 ? close.Length - startIdx : startIdx, LookBack(Candles_TasukiGapUpside)); i < close.Length; i++)
             {
-                if (IsPiercing(i))
+                if (IsTasukiGapUpside(i))
                 {
                     results.Add((name: "TasukiGap", bar: i));
                 }
@@ -2090,10 +2104,11 @@ int period
         {
             var midPointPriorBody = (open[i - 1] + close[i - 1]) / 2;
             return
-                // First day: A black candle 
+                // First day: A black candle
                 IsBlack(i - 1)
-                // Second day: A white candle that opens below the prior low and closes near but below the midpoint of the prior body
-                && IsWhite(i) && open[i] < low[i - 1] && close[i] < midPointPriorBody && IsNear(close[i], midPointPriorBody)
+                // Second day: A white candle that opens below the prior low and closes above the prior close but just under the midpoint of the prior body
+                && IsWhite(i) && open[i] < low[i - 1] && close[i] > close[i - 1]
+                && close[i] < midPointPriorBody && IsNear(close[i], midPointPriorBody)
                 ? IsDownwardTrend(i - Candles_Thrusting) : false;
         }
 
@@ -2185,38 +2200,47 @@ int period
             return names;
         }
 
-        public List<(string name, int bar)> FindProfitable(Data.DataSet dataSet, MarketType marketType, int n, RatioType ratioType, double ratio = 1.5, int startIdx = 0 )
+        public List<(string name, int bar)> FindProfitable(Data.DataSet dataSet, MarketType marketType, int n, RatioType ratioType, double ratio = 1.5, int startIdx = 0)
         {
             // Read in the candle data
-            List<Data.CandleData>candleDatas = Data.CandleData.GetDataSet(dataSet.Guid);
-            
-            // Eliminate divisions by zero
-            candleDatas = candleDatas.FindAll(cd => cd.NegativeSum > 0 && cd.PositiveSum > 0 && (cd.MarketType == marketType || cd.MarketType == MarketType.All));
-            
+            List<Data.CandleData> candleDatas = Data.CandleData.GetDataSet(dataSet.Guid);
+
+            // Only the requested market type. (Before, the All rows were mixed in as well, and
+            // GroupBy then kept whichever came first.)
+            candleDatas = candleDatas.FindAll(cd => cd.MarketType == marketType && cd.N > 0);
+
+            // Baseline: the average return of every hit of every pattern in this market type.
+            // A pattern has to beat this, not zero.
+            double totalN = candleDatas.Sum(cd => (double)cd.N);
+            double baseline = totalN > 0 ? candleDatas.Sum(cd => cd.ExpectedReturn * cd.N) / totalN : 0;
+
+            // Minimum hit count, and eliminate divisions by zero
+            candleDatas = candleDatas.FindAll(cd => cd.N >= n && cd.NegativeSum > 0 && cd.PositiveSum > 0);
+
             // Only distinct ones
-            candleDatas = candleDatas.GroupBy(x=>x.Name).Select(y => y.First()).ToList();
-            
+            candleDatas = candleDatas.GroupBy(x => x.Name).Select(y => y.First()).ToList();
+
             // Select by actual profitRatio > than specificed profitRatio
             candleDatas.Sort((cd1, cd2) => (cd2.PositiveSum / cd2.NegativeSum).CompareTo(cd1.PositiveSum / cd1.NegativeSum));
 
             string[] names;
-            switch(ratioType)
+            switch (ratioType)
             {
                 case RatioType.PositiveSum:
-                    names = candleDatas.Where(cd => cd.N >= n && cd.PositiveSum / cd.NegativeSum >= ratio).Select(cd => cd.Name).ToArray();
+                    names = candleDatas.Where(cd => cd.PositiveSum / cd.NegativeSum >= ratio).Select(cd => cd.Name).ToArray();
                     break;
                 case RatioType.PositiveN:
-                    names = candleDatas.Where(cd => cd.N >= n && cd.PositiveN / cd.NegativeN >= ratio).Select(cd => cd.Name).ToArray();
+                    names = candleDatas.Where(cd => (double)cd.PositiveN / cd.NegativeN >= ratio).Select(cd => cd.Name).ToArray();
                     break;
                 case RatioType.ExpectedReturn:
-                    names = candleDatas.Where(cd => cd.N >= n && cd.ExpectedReturn > ratio).Select(cd => cd.Name).ToArray();
+                    // ratio is now the minimum excess return over the baseline, e.g. 0.003 = 0.3% per 10 bars
+                    names = candleDatas.Where(cd => cd.ExpectedReturn - baseline > ratio).Select(cd => cd.Name).ToArray();
                     break;
                 default:
                     return new List<(string name, int bar)>(); // for the compiler
             }
 
-
-            return FindNames(names,startIdx) ;
+            return FindNames(names, startIdx);
         }
 
         public List<(string name, int bar)> FindName(string name, int startIdx=0)

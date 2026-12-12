@@ -363,11 +363,11 @@ namespace OpenTrader.Data
             }
 
             JObject jObject = JObject.Parse(jsonMatch.Groups[1].Value);
-            var props = jObject["props"];
+            var props = jObject["props"]; 
             var pageProps = props["pageProps"];
             var marketData = pageProps["data"];
-            var marketInstruments = marketData["marketInstruments"];
-            var marketDividends = marketData["marketDividends"];
+            var marketInstruments = marketData?["marketInstruments"];
+            var marketDividends = marketData?["marketDividends"] ?? new JArray();
 
             foreach (var marketDividend in marketDividends)
             {

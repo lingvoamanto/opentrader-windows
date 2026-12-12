@@ -6,29 +6,31 @@ namespace OpenTrader.Indicators
         public SMA(DataSeries ds, int period, string description)
             : base(ds, description)
         {
-            base.FirstValidValue = period - 1;
-            for (int bar = period - 1; bar < ds.Count; bar++)
-            {
-                this[bar] = 0;
-                for (int i = 0; i < period; i++)
-                {
-                    this[bar] += ds[bar - i];
-                }
-                this[bar] /= period;
-            }
+            Calculate(ds.ToArray(), period);
         }
 
-        public SMA(Bars bars, double[] data, int period, string description) : base(bars, data, description)
+        public SMA(Bars bars, double[] data, int period, string description)
+            : base(bars, data, description)
+        {
+            Calculate(data, period);
+        }
+
+        private void Calculate(double[] source, int period)
         {
             base.FirstValidValue = period - 1;
-            for (int bar = period - 1; bar < data.Length; bar++)
+            if (period < 1 || source.Length < period)
+                return;
+
+            double sum = 0;
+            for (int i = 0; i < period; i++)
+                sum += source[i];
+            this[period - 1] = sum / period;
+
+            // Slide the window along: add the new bar, drop the one that left
+            for (int bar = period; bar < source.Length; bar++)
             {
-                this[bar] = 0;
-                for (int i = 0; i < period; i++)
-                {
-                    this[bar] += data[bar - i];
-                }
-                this[bar] /= period;
+                sum += source[bar] - source[bar - period];
+                this[bar] = sum / period;
             }
         }
 
@@ -47,15 +49,15 @@ namespace OpenTrader.Indicators
             //Build description
             description = "SMA(" + description + "," + period.ToString() + ")";
 
-            //See if it exists in the cache
-            if (bars.Cache.ContainsKey(description))
-                return ((WeakReference)bars.Cache[description]).Target as SMA;
+            //See if it exists in the cache, and is still alive
+            if (bars.Cache.TryGetValue(description, out WeakReference reference) && reference.Target is SMA cached)
+                return cached;
 
             //Create SMA, cache it, return it
             if (shouldCache)
             {
                 SMA sma = new SMA(bars, data, period, description);
-                bars.Cache.Add(description, new WeakReference(sma, false));
+                bars.Cache[description] = new WeakReference(sma, false);
                 return sma;
             }
             else
@@ -67,15 +69,15 @@ namespace OpenTrader.Indicators
             //Build description
             string description = "SMA(" + ds.bars.Name + "," + ds.Description + "," + period.ToString() + ")";
 
-            //See if it exists in the cache
-            if (ds.Cache.ContainsKey(description))
-                return ((WeakReference)ds.Cache[description]).Target as SMA;
+            //See if it exists in the cache, and is still alive
+            if (ds.Cache.TryGetValue(description, out WeakReference reference) && reference.Target is SMA cached)
+                return cached;
 
             //Create SMA, cache it, return it
             if (shouldCache)
             {
                 SMA sma = new SMA(ds, period, description);
-                ds.Cache.Add(description,new WeakReference(sma, false));
+                ds.Cache[description] = new WeakReference(sma, false);
                 return sma;
             }
             else
@@ -83,4 +85,3 @@ namespace OpenTrader.Indicators
         }
     }
 }
-

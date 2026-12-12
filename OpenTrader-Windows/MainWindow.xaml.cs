@@ -15,19 +15,20 @@ using System.Windows.Shapes;
 
 namespace OpenTrader
 {
+    using OpenTrader;
     /// <summary>
     /// Interaction logic for MainWindow.xaml
     /// </summary>
     /// 
 
     using OpenTrader.Data;
+    using OpenTrader.Item;
     using System.IO;
-    using OpenTrader;
+    using System.Net;
+    using System.Net.Http;
     using System.Reflection;
     using System.Security.Cryptography;
-    using OpenTrader.Item;
-    using System.Net.Http;
-    using System.Net;
+    using static System.Windows.Forms.AxHost;
 
     public partial class MainWindow : Window
     {
@@ -148,6 +149,7 @@ namespace OpenTrader
                 IsConnected = false;
             }
         }
+
         public MainWindow()
         {
             Preference.Defaults.Add((name: Preference.Machine, value: Guid.NewGuid().ToString()));
@@ -293,6 +295,12 @@ namespace OpenTrader
             dfEditData.Icon = new Image() { Source = propertiesImage };
             dataFileMenu.Items.Add(dfEditData);
 
+            var dfReadRange = new MenuItem();
+            dfReadRange.Header = "Read range";
+            dfReadRange.Click += DataFileReadRange_Click;
+            dfReadRange.Icon = new Image() { Source = propertiesImage };
+            dataFileMenu.Items.Add(dfReadRange);
+
             if (sender is TreeView treeView)
             {
                 foreach (var dataSet in DataSets)
@@ -355,6 +363,51 @@ namespace OpenTrader
             }
         }
 
+        void DataFileReadRange_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is not MenuItem { Parent: ContextMenu { PlacementTarget: TreeViewItem { Tag: DataFile df } } })
+                return;
+
+            var window = new Windows.DateRangeWindow(from: df.YahooStart, to: null) { Owner = this };
+            if (window.ShowDialog() != true)
+                return;
+
+            DateTime from = window.FromDate;
+            DateTime to = window.ToDate;
+
+            var originalCursor = Mouse.OverrideCursor;
+            Mouse.OverrideCursor = System.Windows.Input.Cursors.Wait;
+            try
+            {
+                if (df.Bars.Count == 0)
+                    df.Read();
+
+                df.ClearBarsInMemory(from, to);
+
+                var yahooReader = new YahooReader();
+                var result = yahooReader.ReadHistorical(df, from, to, ignoreErrors: true);
+                if (result == ReadResult.Success)
+                {
+                    df.DeleteBarsFromDatabase(from, to);
+                    df.Write();
+                    df.UpdateWeeks(from);
+                    df.OnChanged(null);
+                }
+                else
+                {
+                    df.Read(); // put back what was in the database
+                    MessageBox.Show(this, $"Reading {df.YahooCode} from {from:d} to {to:d} did not succeed: {result}. Nothing was changed.",
+                                    "Read range", MessageBoxButton.OK, MessageBoxImage.Warning);
+                }
+            }
+            finally
+            {
+                Mouse.OverrideCursor = originalCursor;
+            }
+        }
+
+
+
         void DataFileEditData_Click(object sender, RoutedEventArgs e)
         {
             if (sender is MenuItem menuItem)
@@ -389,17 +442,18 @@ namespace OpenTrader
                 {
                     df.Initialise();
                     df.ReadBarsFromFile();
-                    if (df.bars.Date.Count > 0)
+                    if (df.Bars.Date.Count > 0)
                     {
                         if (df.LastUpdated < System.DateTime.Now.AddMinutes(-15))
                         {
-                            yahooReader.ReadHistorical(df, df.bars.Date[^1].AddDays(-5), DateTime.Now, true);
+                            yahooReader.ReadHistorical(df, df.Bars.Date[^1].AddDays(-5), DateTime.Now, true);
                         }
                     }
                     else
                         yahooReader.ReadHistorical(df, df.YahooStart, DateTime.Now, true);
                     df.LastUpdated = DateTime.Now;
                     df.Save();
+                    df.Write();
                 }
                 catch(Exception ex)
                 {
@@ -431,14 +485,14 @@ namespace OpenTrader
                 var count = dataFiles.Count();
                 Parallel.ForEach(dataFiles, (df,state) =>
                  {
-                     if (df.bars.Count > 0)
+                     if (df.Bars.Count > 0)
                      {
                          df.Read();
                      }
 
-                     if (df.bars.Count > 0)
+                     if (df.Bars.Count > 0)
                      {
-                         var result = yahooReader.ReadHistorical(df, df.bars.Date[^1].AddDays(-5), DateTime.Now, true);
+                         var result = yahooReader.ReadHistorical(df, df.Bars.Date[^1].AddDays(-5), DateTime.Now, true);
                          if (result == ReadResult.Success || result == ReadResult.NoTBody)
                          {
                              df.LastUpdated = DateTime.Now;
@@ -508,7 +562,7 @@ namespace OpenTrader
             var originalCursor = Mouse.OverrideCursor;
             Mouse.OverrideCursor = System.Windows.Input.Cursors.Wait;
 
-            var lastBar = dataFile.bars.Count - 1;
+            var lastBar = dataFile.Bars.Count - 1;
             if (lastBar < 0)
             {
                 dataFile.Alert = false;
@@ -597,7 +651,7 @@ namespace OpenTrader
                     dataFile = (DataFile)o_value;
                     dataSet = dataFile.DataSet;
 
-                    if (dataFile.bars.Count == 0)
+                    if (dataFile.Bars.Count == 0)
                     {
 
                         dataFile.Read();
@@ -607,7 +661,7 @@ namespace OpenTrader
                     if (IsConnected)
                     {
                         YahooReader reader = new YahooReader();
-                        int count = dataFile.bars.Count;
+                        int count = dataFile.Bars.Count;
 
                         if (count == 0)
                         {
@@ -620,16 +674,16 @@ namespace OpenTrader
                             dataFile.LastUpdated = System.DateTime.Now;
                             dataFile.Save();
                         } 
-                        else if (dataFile.LastUpdated < System.DateTime.Now.AddMinutes(-15))
+                        else if (dataFile.LastUpdated < System.DateTime.Now.AddMinutes(1))
                         {
                             DateTime startDate;
                             if (count > 2)
                             {
-                                startDate = dataFile.bars.Date[dataFile.bars.Count - 2];
+                                startDate = dataFile.Bars.Date[dataFile.Bars.Count - 2];
                             }
                             else
                             {
-                                startDate = dataFile.bars.Date[0];
+                                startDate = dataFile.Bars.Date[0];
                             }
                             reader.ReadHistorical(dataFile, startDate, System.DateTime.Now);
                             // dataFile.Write();
@@ -680,11 +734,21 @@ namespace OpenTrader
             }
         }
 
-        void StrategyNew(object sender, RoutedEventArgs e)
+        void StrategyNewCSharp(object sender, RoutedEventArgs e)
+        {
+            StrategyNew(OpenTrader.Language.CSharp);
+        }
+
+        void StrategyNewOpenScript(object sender, RoutedEventArgs e)
+        {
+            StrategyNew(OpenTrader.Language.OpenScript);
+        }
+
+        void StrategyNew(OpenTrader.Language language)
         {
             var scriptFile = new ScriptFile()
             {
-                Language = OpenTrader.Language.OpenScript,
+                Language = language,
                 Name = "NewScript",
                 Code = "",
                 Guid = Guid.NewGuid(),
@@ -800,7 +864,7 @@ namespace OpenTrader
             {
                 var reader = new YahooReader();
                 var api = new YahooApi();
-                if (dataFile.bars.Count == 0)
+                if (dataFile.Bars.Count == 0)
                 {
                     reader.ReadHistorical(dataFile, dataFile.YahooStart, System.DateTime.Now, true);
                     dataFile.Write();
@@ -808,7 +872,7 @@ namespace OpenTrader
                 }
                 else
                 {
-                    DateTime startDate = dataFile.bars.Date[dataFile.bars.Count - 1];
+                    DateTime startDate = dataFile.Bars.Date[dataFile.Bars.Count - 1];
                     if (startDate.Date == DateTime.Now.Date)
                         api.ReadCurrent(dataFile);
                     else
@@ -937,7 +1001,7 @@ namespace OpenTrader
 
                 Parallel.ForEach(dataSet.DataFiles,df=>
                 {
-                    if (df.bars.Close.Count < 1)
+                    if (df.Bars.Close.Count < 1)
                     {
                         try
                         {
@@ -972,9 +1036,9 @@ namespace OpenTrader
 
             Parallel.ForEach(dataSet.DataFiles,options,df=>
             {
-                if (df.bars.Count == 0)
+                if (df.Bars.Count == 0)
                     return;
-                var lastBar = df.bars.Count - 1;
+                var lastBar = df.Bars.Count - 1;
                 if (lastBar < 0)
                 {
                     df.Alert = false;

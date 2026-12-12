@@ -1,15 +1,16 @@
-﻿using System;
-using System.Threading.Tasks;
-using System.Net;
-using System.Text.Json;
-using System.Text.Json.Serialization;
-using System.IO;
-using System.Text;
-using System.Runtime.Serialization;
-using System.Runtime.Serialization.Json;
-using Newtonsoft.Json.Linq;
+﻿using Newtonsoft.Json.Linq;
+using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Runtime.Serialization;
+using System.Runtime.Serialization.Json;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Threading.Tasks;
 
 namespace OpenTrader
 {
@@ -23,6 +24,8 @@ namespace OpenTrader
         string cookieString;
         ArrayList cookieList;
         public const double epsilon = 0.00001;
+
+        public CookieCollection Cookies => cookieCollection;
 
         string SessionCookie { get => (string) cookieList[1];  }
 
@@ -144,61 +147,69 @@ namespace OpenTrader
 
         }
 
-        public async Task<string> Authenticate( string email, string password )
+        public async Task<string> Authenticate(string email, string password)
         {
             this.email = email;
             this.password = password;
 
-            var request = System.Net.WebRequest.Create(authUrl);
+            var request = (HttpWebRequest)System.Net.WebRequest.Create(authUrl);
+            request.Method = "POST";
             request.ContentType = "application/json";
-            request.Method = "post";
+            request.Accept = "application/json";
+            request.UserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
+            request.Referer = "https://app.sharesies.nz/";
 
-            Credentials credentials = new Credentials()
+            var body = new JObject
             {
-                email = email,
-                password = password,
-                remember = true
-            };
+                ["email"] = email,
+                ["password"] = password,
+                ["remember"] = true
+            }.ToString(Newtonsoft.Json.Formatting.None);
 
-            string json;
-            DataContractJsonSerializer serializer;
-            serializer = new DataContractJsonSerializer(typeof(Credentials));
-            using (var memory = new MemoryStream())
+            byte[] bytes = new UTF8Encoding(false).GetBytes(body);
+            request.ContentLength = bytes.Length;
+            using (Stream stream = await request.GetRequestStreamAsync())
             {
-                serializer.WriteObject(memory, credentials);
-                json = System.Text.Encoding.ASCII.GetString(memory.ToArray());
+                await stream.WriteAsync(bytes, 0, bytes.Length);
             }
 
-            var encoding = new ASCIIEncoding();
-            byte[] bytes = encoding.GetBytes(json);
-            Stream stream = await request.GetRequestStreamAsync();
-            stream.Write(bytes, 0, bytes.Length);
             HttpWebResponse response = null;
             try
             {
                 response = (HttpWebResponse)await request.GetResponseAsync();
             }
-            catch(Exception e)
+            catch (Exception e)
             {
                 DebugHelper.WriteLine(e);
+                throw new InvalidOperationException("Sharesies login request failed: " + e.Message, e);
             }
+
             cookieString = response.Headers["set-cookie"];
             cookieList = ConvertCookieHeaderToArrayList(cookieString);
 
             cookieCollection = new CookieCollection();
-            foreach(var item in cookieList)
+            foreach (var item in cookieList)
             {
                 var trimmed = (item as string).TrimStart();
-                cookieCollection.Add(ParseCookie((string) trimmed));
+                cookieCollection.Add(ParseCookie((string)trimmed));
             }
 
-            var responseStream = response.GetResponseStream();
-            using (var reader = new StreamReader(responseStream))
+            string json;
+            using (var reader = new StreamReader(response.GetResponseStream()))
             {
                 json = await reader.ReadToEndAsync();
             }
+            response.Dispose();
+
             details = JObject.Parse(json);
             _ = details.TryGetValue("user", out user);
+
+            if (user == null || user.Type == JTokenType.Null)
+            {
+                throw new InvalidOperationException(
+                    "Sharesies sign-in was not accepted (type=" + details["type"] +
+                    "). Check the email and password in settings.");
+            }
             return json;
         }
 

@@ -10,6 +10,8 @@ using System.Threading.Tasks;
 using System.Net.Http;
 using System.Linq;
 using OpenCompiler;
+using System.Globalization;
+
 
 #if __WINDOWS__
 using System.Windows;
@@ -45,7 +47,7 @@ namespace OpenTrader.Data
         override public void ReadCurrent(DataFile datafile)
         {
             DataSet dataset = datafile.DataSet;
-            Bars bars = datafile.bars;
+            Bars bars = datafile.Bars;
             List<bool> interim = datafile.interim;
             List<int> barId = datafile.barId;
             string code = datafile.ReaderCodes[Name];
@@ -170,7 +172,7 @@ namespace OpenTrader.Data
             {
                 request.CookieContainer = new CookieContainer();
             }
-            foreach(var cookie in Cookies)
+            foreach (var cookie in Cookies)
             {
                 request.CookieContainer.Add(cookie);
             }
@@ -223,7 +225,7 @@ namespace OpenTrader.Data
             MatchCollection? matchedRows = null;
             try
             {
-                Regex jsonRegex = new Regex(@"(<td\s*class=""[a-z1-9\-]*"">[a-zA-Z0-9\,\.\s]*<\/td>\s*){7}");
+                Regex jsonRegex = new Regex(@"(<td\s*class=""[\w\-]*"">[^<]*<\/td>\s*){7}");
                 matchedRows = jsonRegex.Matches(html);
             }
             catch (Exception ex)
@@ -234,7 +236,7 @@ namespace OpenTrader.Data
             foreach (var row in matchedRows)
             {
                 var line = row.ToString();
-                Regex lineRegex = new Regex(@"<td\s*class=""[a-z1-9\-]*"">([a-zA-Z0-9\,\.\s]*)<\/td>");
+                Regex lineRegex = new Regex(@"<td\s*class=""[\w\-]*"">([^<]*)<\/td>");
                 var matchedCells = lineRegex.Matches(row.ToString());
                 var dateString = matchedCells[0].Groups[1].ToString();
                 var openString = matchedCells[1].Groups[1].ToString();
@@ -249,7 +251,7 @@ namespace OpenTrader.Data
                 double low = double.Parse(lowString);
                 double close = double.Parse(closeString);
                 // adjusted volume is at 5
-                double volume = double.Parse(volumeString);
+                double volume = double.TryParse(volumeString, NumberStyles.Any, CultureInfo.InvariantCulture, out var v) ? v : 0;
 
                 if (volume > float.Epsilon)
                 {
@@ -258,12 +260,12 @@ namespace OpenTrader.Data
                 else
                 {
                     bool found = false;
-                    if (datafile.bars.Count == 0)
+                    if (datafile.Bars.Count == 0)
                         AddBar(datafile, date, open, high, low, close, volume, true);
                     else
                     {
-                        index = datafile.bars.Find(date, out found);
-                        if (index == -1 || datafile.bars.Volume[index] <= float.Epsilon)
+                        index = datafile.Bars.Find(date, out found);
+                        if (index == -1 || datafile.Bars.Volume[index] <= float.Epsilon)
                             AddBar(datafile, date, open, high, low, close, volume, true);
                     }
                 }
@@ -274,4 +276,3 @@ namespace OpenTrader.Data
         static public List<System.Net.Cookie> Cookies = new();
     }
 }
-

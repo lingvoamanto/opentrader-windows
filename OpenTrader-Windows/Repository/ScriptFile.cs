@@ -88,14 +88,23 @@ namespace OpenTrader.Data
                                 case "Name":
                                     scriptFile.Name = (string)reader.Value;
                                     break;
-                                case "Modified":
-                                    scriptFile.Modified = DateTime.UnixEpoch.AddSeconds((double)reader.Value);
-                                    break;
                                 case "Code":
                                     scriptFile.Code = (string)reader.Value;
                                     break;
+                            }
+                        }
+                        break;
+                    case JsonToken.Integer:
+                    case JsonToken.Float:
+                        if (reader.Value != null && propertyName != null)
+                        {
+                            switch (propertyName)
+                            {
+                                case "Modified":
+                                    scriptFile.Modified = DateTime.UnixEpoch.AddSeconds(Convert.ToDouble(reader.Value));
+                                    break;
                                 case "Language":
-                                    scriptFile.Language = (Language) (int)reader.Value;
+                                    scriptFile.Language = (Language)Convert.ToInt32(reader.Value);
                                     break;
                             }
                         }
@@ -105,7 +114,6 @@ namespace OpenTrader.Data
 
             return scriptFile;
         }
-
 
         public static void CreateTable() => Repository.CreateTable(tableName, tableColumns);
 

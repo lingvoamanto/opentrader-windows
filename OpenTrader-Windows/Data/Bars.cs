@@ -28,25 +28,19 @@ namespace OpenTrader
 
         public void ClearCache()
         {
-            long memory = GC.GetTotalMemory(true);
-            var keys = Cache.Keys;
-            List<string> ids = new List<string>();
-
-            foreach(var key in keys)
+            // Remove cache entries whose series have already been collected
+            /*
+            List<string> dead = new List<string>();
+            foreach (var pair in Cache)
             {
-                ids.Add(key);
+                if (!pair.Value.IsAlive)
+                    dead.Add(pair.Key);
             }
 
-            foreach(string id in ids)
-            {
-                if(! Cache[id].IsAlive)
-                {
-                    Cache.Remove(id);
-                }
-            }
-            var lCache = Cache;
-            GC.Collect();
-            memory -= GC.GetTotalMemory(true);
+            foreach (string id in dead)
+                Cache.Remove(id);
+            */
+            Cache.Clear();
         }
 
 

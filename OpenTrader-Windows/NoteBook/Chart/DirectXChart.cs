@@ -68,7 +68,7 @@ namespace OpenTrader
 
         override protected Bars Bars
         {
-            get => chartControl.ChartType == ChartType.Week ? traderBook.mDataFile.weekBars : traderBook.mDataFile.bars;
+            get => chartControl.ChartType == ChartType.Week ? traderBook.mDataFile.weekBars : traderBook.mDataFile.Bars;
         }
 
         override public double BarsInPage
@@ -200,7 +200,7 @@ namespace OpenTrader
 
             for (int bar = FirstBar; bar <= LastBar; bar++)
             {
-                DateTime barDate = TraderScript.bars.Date[bar];
+                DateTime barDate = TraderScript.Bars.Date[bar];
                 foreach (Data.Annotation annotation in traderBook.Annotations)
                 {
                     DateTime annotationDate = annotation.Date;
@@ -384,8 +384,8 @@ namespace OpenTrader
             for (int bar = FirstBar; bar <= lastBar; bar++)
             {
                 Annotation annotation = TraderScript.Annotations[bar];
-                annotation.top = ValueToY(TraderScript.PricePane, traderBook.bars.Low[bar]);
-                annotation.bottom = ValueToY(TraderScript.PricePane, traderBook.bars.High[bar]);
+                annotation.top = ValueToY(TraderScript.PricePane, traderBook.Bars.Low[bar]);
+                annotation.bottom = ValueToY(TraderScript.PricePane, traderBook.Bars.High[bar]);
                 foreach (Position position in annotation.position)
                 {
                     if (position.OpenBar == bar)
@@ -523,13 +523,13 @@ namespace OpenTrader
             // Cairo.Context context = Gdk.CairoHelper.Create(drawingarea.GdkWindow);
             // Draw month bars and months
             int currentmonth = 0;
-            var bars = TraderScript.bars;
+            var bars = TraderScript.Bars;
 
             try
             {
                 for (int i = (int)FirstBar; i <= LastBar; i++)
                 {
-                    DateTime date = bars.Date[i];
+                    DateTime date = Bars.Date[i];
 
                     if (date.Month != currentmonth && date.Day <= 7)
                     {

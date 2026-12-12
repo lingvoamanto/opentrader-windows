@@ -35,7 +35,10 @@
                 <MenuItem Header="Upload DataFiles" Click="UploadDataFile_Click" />
             </MenuItem>
             <MenuItem Header="Strategy" >
-                <MenuItem Header="New" Click="StrategyNew"/>
+                <MenuItem Header="New">
+                    <MenuItem Header="C#" Click="StrategyNewCSharp"/>
+                    <MenuItem Header="OpenScript" Click="StrategyNewOpenScript"/>
+                </MenuItem>
                 <MenuItem Header="_Open" Click="StrategyOpen" />
                 <MenuItem Header="_Save" Click="StrategySave" />
             </MenuItem>

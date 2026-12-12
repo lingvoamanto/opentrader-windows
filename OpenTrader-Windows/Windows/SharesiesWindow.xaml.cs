@@ -1,14 +1,6 @@
 ﻿using System;
-using System.Collections.Generic;
-using System.Text;
+using System.Net;
 using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Data;
-using System.Windows.Documents;
-using System.Windows.Input;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
-using System.Windows.Shapes;
 
 namespace OpenTrader.Windows
 {
@@ -17,66 +9,81 @@ namespace OpenTrader.Windows
     /// </summary>
     public partial class SharesiesWindow : Window
     {
+        const string Host = "https://app.sharesies.nz";
+        const string DefaultDomain = "app.sharesies.nz";
+
         Data.DataFile? dataFile;
         Sharesies sharesies;
-        string source;
-        public Data.DataFile DataFile
+        bool ready;
+
+        public Data.DataFile? DataFile
         {
             get => dataFile;
 
             set
             {
                 dataFile = value;
-                UpdateElements();
+                Navigate();
             }
-
         }
+
         public SharesiesWindow(Data.DataFile? dataFile)
         {
             InitializeComponent();
-
             this.dataFile = dataFile;
-            WebView.CoreWebView2InitializationCompleted += WebView_CoreWebView2InitializationCompleted;
-             
-            Authenticate();
+            Loaded += async (s, e) => await InitializeAsync();
         }
 
-        private void CoreWebView2_WebResourceRequested(object? sender, Microsoft.Web.WebView2.Core.CoreWebView2WebResourceRequestedEventArgs e)
+        // Order matters: browser engine ready -> log in -> copy cookies in -> navigate.
+        private async System.Threading.Tasks.Task InitializeAsync()
         {
-            e.Request.Headers.SetHeader("set-cookie", sharesies.CookieString);
-        }
-
-
-        private void WebView_CoreWebView2InitializationCompleted(object? sender, Microsoft.Web.WebView2.Core.CoreWebView2InitializationCompletedEventArgs e)
-        {
-            WebView.CoreWebView2.AddWebResourceRequestedFilter(source, Microsoft.Web.WebView2.Core.CoreWebView2WebResourceContext.All);
-            WebView.CoreWebView2.WebResourceRequested += CoreWebView2_WebResourceRequested;
-        }
-
-
-        private async void Authenticate()
-        {
-            sharesies = new Sharesies();
-
-            string json = await sharesies.Authenticate(MainWindow.SharesiesUser.Value, MainWindow.SharesiesPassword.Value);
-            string check = await sharesies.Check();
-            UpdateElements();
-        }
-
-        private async void UpdateElements()
-        {
-            if (dataFile != null)
+            try
             {
                 await WebView.EnsureCoreWebView2Async();
-                source = @"https://app.sharesies.com/invest/" + DataFile.Name.ToLower();
-                WebView.CoreWebView2.Navigate(source);
+
+                sharesies = new Sharesies();
+                await sharesies.Authenticate(MainWindow.SharesiesUser.Value, MainWindow.SharesiesPassword.Value);
+                await sharesies.Check();
+
+                CopyCookiesToBrowser();
+                ready = true;
+                Navigate();
             }
-            else
+            catch (Exception ex)
             {
-                await WebView.EnsureCoreWebView2Async();
-                source = @"https://app.sharesies.com/portfolio";
-                WebView.CoreWebView2.Navigate(source);
+                DebugHelper.WriteLine(ex);
+                MessageBox.Show(this, "Could not sign in to Sharesies: " + ex.Message, "Sharesies");
             }
+        }
+
+        private void CopyCookiesToBrowser()
+        {
+            var manager = WebView.CoreWebView2.CookieManager;
+            foreach (Cookie c in sharesies.Cookies)
+            {
+                string domain = string.IsNullOrWhiteSpace(c.Domain) ? DefaultDomain : c.Domain.Trim();
+                string path = string.IsNullOrWhiteSpace(c.Path) ? "/" : c.Path.Trim();
+
+                var cookie = manager.CreateCookie(c.Name.Trim(), c.Value, domain, path);
+                cookie.IsSecure = c.Secure;
+                cookie.IsHttpOnly = c.HttpOnly;
+                if (c.Expires != DateTime.MinValue)
+                    cookie.Expires = c.Expires;
+
+                manager.AddOrUpdateCookie(cookie);
+            }
+        }
+
+        private void Navigate()
+        {
+            if (!ready)
+                return;     // InitializeAsync will navigate once cookies are in place
+
+            string source = dataFile != null
+                ? Host + "/invest/" + dataFile.Name.ToLower()
+                : Host + "/portfolio";
+
+            WebView.CoreWebView2.Navigate(source);
         }
     }
 }

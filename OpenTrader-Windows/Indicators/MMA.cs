@@ -19,7 +19,7 @@ namespace OpenTrader.Indicators
         private DataSeries source;
         private int period;
 
-        public MMA(DataSeries source, int period, EMACalculation calcType, string description) : base(source, description)
+        public MMA(DataSeries source, int period, string description) : base(source, description)
         {
             this.source = source;
             this.period = period;

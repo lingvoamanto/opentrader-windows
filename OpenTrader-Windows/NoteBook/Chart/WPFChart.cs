@@ -45,7 +45,7 @@ namespace OpenTrader
         {
             get
             {
-                return TraderScript.TraderBook.DataFile.bars;
+                return TraderScript.TraderBook.DataFile.Bars;
             }
         }
 
@@ -56,7 +56,7 @@ namespace OpenTrader
 
         virtual public int LastBar
         {
-            get { return (int)Math.Min(FirstBar + BarsInPage, TraderScript.bars.Count) - 1; }
+            get { return (int)Math.Min(FirstBar + BarsInPage, TraderScript.Bars.Count) - 1; }
         }
 
         public double BarToX(int bar)
@@ -601,7 +601,7 @@ namespace OpenTrader
             {
                 for (int i = (int)FirstBar; i <= LastBar; i++)
                 {
-                    DateTime date = TraderScript.bars.Date[i];
+                    DateTime date = TraderScript.Bars.Date[i];
 
                     if (date.Month != currentmonth && date.Day <= 7)
                     {

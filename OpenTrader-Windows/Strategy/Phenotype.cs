@@ -8,6 +8,7 @@ namespace OpenTrader
         public double[] Chromosomes;
         private List<StrategyParameter> Parameters;
         public double Fitness { get; set; }
+        private static readonly Random random = new Random();   // not thread-safe, so revisit if evaluation ever goes parallel
 
         public static Phenotype Reproduce(Phenotype father, Phenotype mother, double mutation)
         {
@@ -21,7 +22,6 @@ namespace OpenTrader
                 // Randomly copy the chromosomes over
                 for (int i = 0; i < child.Chromosomes.Length; i++)
                 {
-                    Random random = new Random();
                     if (random.NextDouble() > mutation)
                     {
                         bool fatherschromosomes = random.NextDouble() < 0.5;
@@ -42,26 +42,26 @@ namespace OpenTrader
                 return null;
         }
 
+        private double Mutate(int i)
+        {
+            double range = (Parameters[i].Stop - Parameters[i].Start) / Parameters[i].Step;
+            double chromosome = Math.Round(random.NextDouble() * range);
+            chromosome = chromosome * Parameters[i].Step + Parameters[i].Start;
+            return chromosome;
+        }
+
         internal bool Matches(Phenotype test)
         {
             if (Chromosomes.Length != test.Chromosomes.Length)
                 return false;
 
-            bool matches = true;
             for (int i = 0; i < Chromosomes.Length; i++)
-                matches &= double.Equals(Chromosomes[i], test.Chromosomes[i]);
+            {
+                if (!Chromosomes[i].Equals(test.Chromosomes[i]))
+                    return false;
+            }
 
-            return matches;
-        }
-
-
-        private double Mutate(int i)
-        {
-            double range = (Parameters[i].Stop - Parameters[i].Start) / Parameters[i].Step;
-            Random random = new Random();
-            double chromosome = Math.Round(random.NextDouble() * range);
-            chromosome = chromosome * Parameters[i].Step + Parameters[i].Start;
-            return chromosome;
+            return true;
         }
 
         public static Phenotype Seed(List<StrategyParameter> parameters)

@@ -8,22 +8,15 @@ using AppKit;
 namespace OpenTrader
 {
 
-    public class TraderScript
+    public class TraderScript : BaseScript
     {
-        internal TraderBook traderbook;
 
-        public List<Pane> Panes;
 
-        public StrategyParameters StrategyParameters = new StrategyParameters();
-        public List<Position> Positions;
+        public List<Pane> Panes = new(); // This is set in run anyway
 
-        public Annotations Annotations;
+        public Annotations Annotations = new(0); // This is set in run anyway
 
-        public TraderBook TraderBook
-        {
-            get { return traderbook; }
-            set { traderbook = value; }
-        }
+        public TraderBook TraderBook { get; set; }
 
         protected ChartType chartType;
         public ChartType ChartType
@@ -31,46 +24,26 @@ namespace OpenTrader
             get { return chartType; }
         }
 
-        public DataSet DataSet { get => traderbook.mDataFile.DataSet; }
+        public DataSet DataSet { get => TraderBook.mDataFile.DataSet; }
 
-        public Bars bars
+        override public Bars Bars
         {
             get
             {
-                if (traderbook == null)
+                if (TraderBook == null)
                     return null;
-                if (traderbook.mDataFile == null)
+                if (TraderBook.mDataFile == null)
                     return null;
-                return chartType == ChartType.Week ? traderbook.mDataFile.weekBars : traderbook.mDataFile.bars;
+                return chartType == ChartType.Week ? TraderBook.mDataFile.weekBars : TraderBook.mDataFile.Bars;
             }
         }
 
         public double CandleWidth
         {
-            get => chartType == ChartType.Week ? (traderbook.WeekChart == null ? 5 : traderbook.WeekChart.CandleWidth) : traderbook.DayChart.CandleWidth;
+            get => chartType == ChartType.Week ? (TraderBook.WeekChart == null ? 5 : TraderBook.WeekChart.CandleWidth) : TraderBook.DayChart.CandleWidth;
         }
 
-        protected DataSeries Open
-        {
-            get { return bars.Open; }
-        }
-
-        protected DataSeries High
-        {
-            get { return bars.High; }
-        }
-
-        protected DataSeries Low
-        {
-            get { return bars.Low; }
-        }
-
-        protected DataSeries Close
-        {
-            get { return bars.Close; }
-        }
-
-        public List<DrawingItem> DrawingItems;
+        public List<DrawingItem> DrawingItems = new();
 
         public Pane VolumePane;
         public Pane PricePane;
@@ -80,42 +53,27 @@ namespace OpenTrader
         {
             get
             {
-                if (traderbook == null)
+                if (TraderBook == null)
                     return null;
                 else
                 {
-                    return traderbook.ProfitPage;
+                    return TraderBook.ProfitPage;
                 }
             }
         }
 
 
-        private EditorPage editorpage
+        private EditorPage Editorpage
         {
             get
             {
-                if (traderbook == null)
+                if (TraderBook == null)
                     return null;
                 else
                 {
-                    return traderbook.EditorPage;
+                    return TraderBook.EditorPage;
                 }
             }
-        }
-
-        public StrategyParameter CreateParameter(string name, double value, double start, double stop, double step)
-        {
-            StrategyParameter parameter = new StrategyParameter(StrategyParameters)
-            {
-                Name = name,
-                Value = value,
-                Start = start,
-                Stop = stop,
-                Step = step
-            };
-
-            StrategyParameters.Add(parameter);
-            return parameter;
         }
 
         public List<DataSet> DataSets
@@ -131,27 +89,16 @@ namespace OpenTrader
             }
         }
 
-
-        virtual public void Execute()
-        {
-
-        }
-
-        virtual public double GetFitness()
-        {
-            throw new NotImplementedException();
-        }
-
         virtual public bool Alert(DataFile dataFile)
         {
             // var patterns = Indicators.Patterns.Pennant3(dataFile.bars.Close.ToArray());
-            var patterns = Indicators.Patterns.HeadShouldersTop(dataFile.bars.Close.ToArray());
+            var patterns = Indicators.Patterns.HeadShouldersTop(dataFile.Bars.Close.ToArray());
             foreach (var pattern in patterns)
             {
                 return true;
                 try
                 {
-                    if (pattern.bars[^1] == dataFile.bars.Close.Count - 1)
+                    if (pattern.bars[^1] == dataFile.Bars.Close.Count - 1)
                     {
                         
                         return true;
@@ -183,204 +130,31 @@ namespace OpenTrader
         }
 
 
-        public Pane CreatePane(int size)
+        public override Pane CreatePane(int size)
         {
             Pane pane = new Pane(size);
             Panes.Add(pane);
             return pane;
         }
 
-        protected Position LastActivePosition
+
+        public TraderScript()
         {
-            get
-            {
-                Position result = null;
-                foreach (Position position in Positions)
-                {
-                    if (position.Status == PositionStatus.Active)
-                        result = position;
-                }
-                return result;
-            }
         }
 
-        public List<Position> AllPositions
+        protected override void Annotate(int bar, Position position)
         {
-            get { return Positions; }
-        }
-
-        protected Position BuyAtMarket(int bar)
-        {
-            Position position = new Position(bar, bars.Open[bar], PositionType.LongPosition);
-            Positions.Add(position);
-            Annotations[bar].position.Add(position);
-            traderbook.OnSignalChanged(position);
-            return position;
-        }
-
-        protected Position BuyAtMarket(int bar, string Signal)
-        {
-            Position position = new Position(bar, bars.Open[bar], PositionType.LongPosition);
-            position.OpenSignal = Signal;
-            Positions.Add(position);
-            Annotations[bar].position.Add(position);
-            traderbook.OnSignalChanged(position);
-            return position;
-        }
-
-        protected void SellAtMarket(int bar, Position position)
-        {
-            if (position != null)
-            {
-                position.Close(bar, bars.Open[bar]);
-                Annotations[bar].position.Add(position);
-            }
-        }
-
-        protected void SellAtMarket(int bar, Position position, string Signal)
-        {
-            if (position != null)
-            {
-                position.Close(bar, bars.Open[bar]);
-                position.CloseSignal = Signal;
-                Annotations[bar].position.Add(position);
-            }
-        }
-
-        protected void SellAtMarket(int bar, List<Position> positions)
-        {
-            foreach (Position position in positions)
-            {
-                if (position.Status == PositionStatus.Active)
-                {
-                    SellAtMarket(bar, position);
-                }
-            }
-        }
-
-
-        protected void SellAtMarket(int bar, List<Position> positions, string Signal)
-        {
-            foreach (Position position in positions)
-            {
-                if (position.Status == PositionStatus.Active)
-                {
-                    SellAtMarket(bar, position);
-                    position.CloseSignal = Signal;
-                    Annotations[bar].position.Add(position);
-                }
-            }
-        }
-
-        protected Position BuyAtClose(int bar)
-        {
-            Position position = new Position(bar, bars.Close[bar], PositionType.LongPosition);
-            Positions.Add(position);
-            Annotations[bar].position.Add(position);
-            traderbook.OnSignalChanged(position);
-            return position;
-        }
-
-        protected Position BuyAtClose(int bar, string signal)
-        {
-            Position position = new Position(bar, bars.Close[bar], PositionType.LongPosition);
-            position.OpenSignal = signal;
-            Positions.Add(position);
-            Annotations[bar].position.Add(position);
-            traderbook.OnSignalChanged(position);
-            return position;
-        }
-
-        protected void SellAtClose(int bar, Position position)
-        {
-            position.Close(bar, bars.Close[bar]);
-            Annotations[bar].position.Add(position);
-            traderbook.OnSignalChanged(position);
-        }
-
-        protected void SellAtClose(int bar, Position position, string signal)
-        {
-            position.Close(bar, bars.Close[bar]);
-            position.CloseSignal = signal;
             Annotations[bar].position.Add(position);
         }
 
-        protected void SellAtClose(int bar, List<Position> positions)
+        protected override void SignalChanged(Position position)
         {
-            foreach (Position position in positions)
-            {
-                if (position.Status == PositionStatus.Active)
-                    SellAtClose(bar, position);
-            }
+            TraderBook.OnSignalChanged(position);
         }
 
-        protected Position ShortAtMarket(int bar)
-        {
-            Position position = new Position(bar, bars.Open[bar], PositionType.ShortPosition);
-            Positions.Add(position);
-            Annotations[bar].position.Add(position);
-            traderbook.OnSignalChanged(position);
-            return position;
-        }
+        // ---- drawing ---------------------------------------------------------------------------
 
-        protected void CoverAtMarket(int bar, Position position)
-        {
-            position.Close(bar, bars.Open[bar]);
-            Annotations[bar].position.Add(position);
-        }
-
-        protected void CoverAtMarket(int bar, List<Position> positions)
-        {
-            foreach (Position position in positions)
-            {
-                if (position.Status == PositionStatus.Active)
-                    CoverAtMarket(bar, position);
-            }
-        }
-
-        protected Position ShortAtClose(int bar)
-        {
-            Position position = new Position(bar, bars.Close[bar], PositionType.ShortPosition);
-            Positions.Add(position);
-            Annotations[bar].position.Add(position);
-            traderbook.OnSignalChanged(position);
-            return position;
-        }
-
-        protected Position ShortAtClose(int bar, string signal)
-        {
-            Position position = new Position(bar, bars.Close[bar], PositionType.ShortPosition);
-            position.OpenSignal = signal;
-            Positions.Add(position);
-            Annotations[bar].position.Add(position);
-            traderbook.OnSignalChanged(position);
-            return position;
-        }
-
-        protected void CoverAtClose(int bar, Position position, string signal)
-        {
-            position.Close(bar, bars.Close[bar]);
-            position.CloseSignal = signal;
-            Annotations[bar].position.Add(position);
-        }
-
-        protected void CoverAtClose(int bar, Position position)
-        {
-            position.Close(bar, bars.Close[bar]);
-            Annotations[bar].position.Add(position);
-        }
-
-        protected void CoverAtClose(int bar, List<Position> positions)
-        {
-            foreach (Position position in positions)
-            {
-                if (position.Status == PositionStatus.Active)
-                    CoverAtClose(bar, position);
-            }
-        }
-
-
-        public void PlotSeries(Pane _pane, DataSeries dataseries, System.Drawing.Color color, LineStyle linestyle, int thickness)
+        public override void PlotSeries(Pane _pane, DataSeries dataseries, System.Drawing.Color color, LineStyle linestyle, int thickness)
         {
             DrawingItem item = new DrawingItem()
             {
@@ -392,8 +166,7 @@ namespace OpenTrader
             _pane.DataSeriess.Add(dataseries);
         }
 
-
-        public void PlotSeriesFillBand(Pane _pane, DataSeries dataseries1, DataSeries dataseries2, System.Drawing.Color linecolor, System.Drawing.Color bandcolor, LineStyle linestyle, int thickness)
+        public override void PlotSeriesFillBand(Pane _pane, DataSeries dataseries1, DataSeries dataseries2, System.Drawing.Color linecolor, System.Drawing.Color bandcolor, LineStyle linestyle, int thickness)
         {
             DrawingItem item = new DrawingItem()
             {
@@ -406,7 +179,7 @@ namespace OpenTrader
             _pane.DataSeriess.Add(dataseries2);
         }
 
-        public void PlotSeriesOscillator(Pane _pane, DataSeries source, double overbought, double oversold, System.Drawing.Color overboughtColor, System.Drawing.Color oversoldColor, System.Drawing.Color color, LineStyle style, int width)
+        public override void PlotSeriesOscillator(Pane _pane, DataSeries source, double overbought, double oversold, System.Drawing.Color overboughtColor, System.Drawing.Color oversoldColor, System.Drawing.Color color, LineStyle style, int width)
         {
             DrawingItem item = new DrawingItem()
             {
@@ -416,21 +189,21 @@ namespace OpenTrader
             };
             DrawingItems.Add(item);
             _pane.DataSeriess.Add(source);
-            _pane.SetRange(overbought,oversold);
+            _pane.SetRange(overbought, oversold);
         }
 
-        public void PlotPattern(int[] source, System.Drawing.Color color, LineStyle style, int width)
+        public override void PlotPattern(int[] source, System.Drawing.Color color, LineStyle style, int width)
         {
             DrawingItem item = new DrawingItem()
             {
                 drawingmethod = DrawingMethod.PlotPattern,
                 pane = PricePane,
-                parameters = new object[] { source,  color, style, width }
+                parameters = new object[] { source, color, style, width }
             };
             DrawingItems.Add(item);
         }
 
-        public void DrawLine(Pane _pane, int bar1, double value1, int bar2, double value2, Color color, LineStyle style, int width)
+        public override void DrawLine(Pane _pane, int bar1, double value1, int bar2, double value2, Color color, LineStyle style, int width)
         {
             DrawingItem item = new DrawingItem()
             {
@@ -441,8 +214,7 @@ namespace OpenTrader
             DrawingItems.Add(item);
         }
 
-
-        public void DrawHorzLine(Pane _pane, double val, System.Drawing.Color color, LineStyle linestyle, int thickness)
+        public override void DrawHorzLine(Pane _pane, double val, System.Drawing.Color color, LineStyle linestyle, int thickness)
         {
             DrawingItem item = new DrawingItem()
             {
@@ -453,7 +225,7 @@ namespace OpenTrader
             DrawingItems.Add(item);
         }
 
-        public void DrawPolygon(Pane _pane, Color color, Color fillColor, LineStyle style, int width, bool behindBars, params double[] coords)
+        public override void DrawPolygon(Pane _pane, Color color, Color fillColor, LineStyle style, int width, bool behindBars, params double[] coords)
         {
             DrawingItem item = new DrawingItem()
             {
@@ -465,49 +237,17 @@ namespace OpenTrader
             DrawingItems.Add(item);
         }
 
-        public void SetBackgroundColor(int bar, System.Drawing.Color color)
+        public override void SetBackgroundColor(int bar, System.Drawing.Color color)
         {
             Annotations[bar].backgroundcolor = color;
         }
 
-        public void DrawCircle(int bar, double price, System.Drawing.Color color)
+        public override void DrawCircle(int bar, double price, System.Drawing.Color color)
         {
-            Annotations[bar].shapes.Add(new ShapeDetail(Shape.Circle,price,color));
+            Annotations[bar].shapes.Add(new ShapeDetail(Shape.Circle, price, color));
         }
 
-        protected bool CrossOver(int bar, DataSeries dataseries, double threshold)
-        {
-            if (bar > 0 && bar < dataseries.Count)
-                return dataseries[bar - 1] < threshold && dataseries[bar] > threshold;
-            else
-                return false;
-        }
-
-        protected bool CrossUnder(int bar, DataSeries dataseries, double threshold)
-        {
-            if (bar > 0 && bar < dataseries.Count)
-                return dataseries[bar - 1] > threshold && dataseries[bar] < threshold;
-            else
-                return false;
-        }
-
-        protected bool CrossOver(int bar, DataSeries dataseries, DataSeries threshold)
-        {
-            if (bar > 0 && bar < dataseries.Count)
-                return dataseries[bar - 1] < threshold[bar - 1] && dataseries[bar] > threshold[bar];
-            else
-                return false;
-        }
-
-        protected bool CrossUnder(int bar, DataSeries dataseries, DataSeries threshold)
-        {
-            if (bar > 0 && bar < dataseries.Count)
-                return dataseries[bar - 1] > threshold[bar - 1] && dataseries[bar] < threshold[bar];
-            else
-                return false;
-        }
-
-        public void DrawLabel(Pane pane, string label, System.Drawing.Color color)
+        public override void DrawLabel(Pane pane, string label, System.Drawing.Color color)
         {
             ColorString panelabel = new ColorString()
             {
@@ -517,7 +257,7 @@ namespace OpenTrader
             pane.PaneLabels.Add(panelabel);
         }
 
-        public void AnnotateBar(string text, int bar, bool above, System.Drawing.Color fontcolor, System.Drawing.Color background, Font? font=null)
+        public override void AnnotateBar(string text, int bar, bool above, System.Drawing.Color fontcolor, System.Drawing.Color background, Font? font = null)
         {
             ColorString colorstring = new ColorString()
             {
@@ -530,27 +270,23 @@ namespace OpenTrader
             Annotations[bar].colorstring.Add(colorstring);
         }
 
-        public TraderScript()
-        {
-        }
-
         public void Run(ChartType chartType=ChartType.Day)
         {
             this.chartType = chartType;
-            if (bars == null)
+            if (Bars == null)
                 return;
 
-            bars.ClearCache();
+            Bars.ClearCache();
 
             DrawingItems = new List<DrawingItem>();
             Panes = new List<Pane>();
             Positions = new List<Position>();
-            Annotations = new Annotations(bars.Count);
+            Annotations = new Annotations(Bars.Count);
 
             VolumePane = CreatePane(10);
             PricePane = CreatePane(90);
-            PlotSeries(VolumePane, bars.Volume, System.Drawing.Color.Black, LineStyle.Histogram, 0);
-            PlotPrices(PricePane, bars);
+            PlotSeries(VolumePane, Bars.Volume, System.Drawing.Color.Black, LineStyle.Histogram, 0);
+            PlotPrices(PricePane, Bars);
 
             try
             {
@@ -569,26 +305,30 @@ namespace OpenTrader
                     }
                 } 
 
-                this.traderbook.EditorPage.WriteLine(message + " when trying to execute");
+                this.TraderBook.EditorPage.WriteLine(message + " when trying to execute");
             }
 
-            if (Positions.Count > 0)
+            if (!TraderBook.DrawingPaused)
             {
-                traderbook.PositionPage.Positions = Positions;
-                traderbook.ProfitPage.Bars = traderbook.mDataFile.bars;
-                traderbook.ProfitPage.Positions = Positions;
-                traderbook.PositionPage.Show();
-                traderbook.ProfitPage.Show();
-            }
-            else
-            {
-                traderbook.PositionPage.Positions = null;
-                traderbook.ProfitPage.Positions = null;
-                traderbook.PositionPage.Hide();
-                traderbook.ProfitPage.Hide();
+                if (Positions.Count > 0)
+                {
+                    TraderBook.PositionPage.Positions = Positions;
+                    TraderBook.ProfitPage.Bars = TraderBook.mDataFile.Bars;
+                    TraderBook.ProfitPage.Positions = Positions;
+                    TraderBook.PositionPage.Show();
+                    TraderBook.ProfitPage.Show();
+                }
+                else
+                {
+                    TraderBook.PositionPage.Positions = null;
+                    TraderBook.ProfitPage.Positions = null;
+                    TraderBook.PositionPage.Hide();
+                    TraderBook.ProfitPage.Hide();
+                }
+
+                profitpage.QueueDraw();
             }
 
-            profitpage.QueueDraw();
         }
     }
 }

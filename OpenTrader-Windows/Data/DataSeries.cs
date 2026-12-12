@@ -45,13 +45,9 @@ namespace OpenTrader
             }
         }
 
-        public DataSeries(DataSeries ds, string name) : base(name,ds.bars)
+        public DataSeries(DataSeries ds, string name) : base(name, ds.bars)
         {
-            data = new List<double>();
-            foreach (double d in ds.data)
-            {
-                Add(d);
-            }
+            data = new List<double>(ds.data);
         }
 
         public void RemoveAt(int index)

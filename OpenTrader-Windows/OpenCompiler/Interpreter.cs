@@ -606,7 +606,7 @@ namespace OpenCompiler
 
         public void close()
         {
-            register = openScript.bars.Close;
+            register = openScript.Bars.Close;
         }
 
         public void createPane()
@@ -644,7 +644,7 @@ namespace OpenCompiler
         {
             int smaPeriod = (int) frame!.Memory[0];
             int emaPeriod = (int) frame!.Memory[1];
-            register = new Candles(openScript.bars, smaPeriod, emaPeriod);
+            register = new Candles(openScript.Bars, smaPeriod, emaPeriod);
         }
 
         public void getCount()
@@ -855,7 +855,7 @@ namespace OpenCompiler
 
         public void volume()
         {
-            register = openScript.bars.Volume;
+            register = openScript.Bars.Volume;
         }
 
         public void volumePane()

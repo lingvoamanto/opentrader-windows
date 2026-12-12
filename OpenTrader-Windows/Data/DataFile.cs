@@ -31,7 +31,7 @@ namespace OpenTrader.Data
         private ReaderCodes mReaderCodes = new ReaderCodes();
 
         public DataFiles datafiles;
-        public Bars bars;
+        public Bars Bars { get; set; }
         public Bars weekBars;
         public List<bool> interim;
         public List<int> barId;
@@ -132,7 +132,7 @@ namespace OpenTrader.Data
 
             mCache = new Dictionary<string, WeakReference>();
             weekCache = new Dictionary<string, WeakReference>();
-            bars = new Bars(name, mCache);
+            Bars = new Bars(name, mCache);
             weekBars = new Bars(name, weekCache);
             interim = new List<bool>();
             barId = new List<int>();
@@ -167,31 +167,31 @@ namespace OpenTrader.Data
 
         public void Sort()
         {
-            int n = bars.Count;
+            int n = Bars.Count;
             for (int i = 0; i < n; i++)
             {
                 for (int j = n - 1; j > i; j--)
                 {
-                    if (bars.Date[j - 1] > bars.Date[j])
+                    if (Bars.Date[j - 1] > Bars.Date[j])
                     {
-                        DateTime swapdate = bars.Date[j - 1];
-                        bars.Date[j - 1] = bars.Date[j];
-                        bars.Date[j] = swapdate;
-                        double swapdouble = bars.Open[j - 1];
-                        bars.Open[j - 1] = bars.Open[j];
-                        bars.Open[j] = swapdouble;
-                        swapdouble = bars.High[j - 1];
-                        bars.High[j - 1] = bars.High[j];
-                        bars.High[j] = swapdouble;
-                        swapdouble = bars.Low[j - 1];
-                        bars.Low[j - 1] = bars.Low[j];
-                        bars.Low[j] = swapdouble;
-                        swapdouble = bars.Close[j - 1];
-                        bars.Close[j - 1] = bars.Close[j];
-                        bars.Close[j] = swapdouble;
-                        swapdouble = bars.Volume[j - 1];
-                        bars.Volume[j - 1] = bars.Volume[j];
-                        bars.Volume[j] = swapdouble;
+                        DateTime swapdate = Bars.Date[j - 1];
+                        Bars.Date[j - 1] = Bars.Date[j];
+                        Bars.Date[j] = swapdate;
+                        double swapdouble = Bars.Open[j - 1];
+                        Bars.Open[j - 1] = Bars.Open[j];
+                        Bars.Open[j] = swapdouble;
+                        swapdouble = Bars.High[j - 1];
+                        Bars.High[j - 1] = Bars.High[j];
+                        Bars.High[j] = swapdouble;
+                        swapdouble = Bars.Low[j - 1];
+                        Bars.Low[j - 1] = Bars.Low[j];
+                        Bars.Low[j] = swapdouble;
+                        swapdouble = Bars.Close[j - 1];
+                        Bars.Close[j - 1] = Bars.Close[j];
+                        Bars.Close[j] = swapdouble;
+                        swapdouble = Bars.Volume[j - 1];
+                        Bars.Volume[j - 1] = Bars.Volume[j];
+                        Bars.Volume[j] = swapdouble;
                         bool swapbool = interim[j - 1];
                         interim[j - 1] = interim[j];
                         interim[j] = swapbool;
@@ -208,17 +208,17 @@ namespace OpenTrader.Data
 
         public void Dedup()
         {
-            for (int bar = 0; bar < bars.Count; bar++)
+            for (int bar = 0; bar < Bars.Count; bar++)
             {
                 int index;
-                if ((index = bars.Date.FindIndex(bar + 1, d => d.Date == bars.Date[bar])) != -1)
+                if ((index = Bars.Date.FindIndex(bar + 1, d => d.Date == Bars.Date[bar])) != -1)
                 {
-                    bars.Open.RemoveAt(index);
-                    bars.Close.RemoveAt(index);
-                    bars.Low.RemoveAt(index);
-                    bars.High.RemoveAt(index);
-                    bars.Volume.RemoveAt(index);
-                    bars.Date.RemoveAt(index);
+                    Bars.Open.RemoveAt(index);
+                    Bars.Close.RemoveAt(index);
+                    Bars.Low.RemoveAt(index);
+                    Bars.High.RemoveAt(index);
+                    Bars.Volume.RemoveAt(index);
+                    Bars.Date.RemoveAt(index);
                     interim.RemoveAt(index);
                     barId.RemoveAt(index);
                 }
@@ -244,7 +244,7 @@ namespace OpenTrader.Data
         {
             try
             {
-                if (bars.Count == 0)
+                if (Bars.Count == 0)
                 {
                     ReadBarsFromFile();
                     this.mCache.Clear();

@@ -108,27 +108,83 @@ namespace OpenTrader
             get => editorControl.AvalonEditor.Text;
         }
 
+        public void SaveScript()
+        {
+            try
+            {
+                var scriptFile = TraderBook.ScriptFile;
+                scriptFile.Name = TraderBook.Title;
+                scriptFile.Code = editorControl.AvalonEditor.Text;
+                scriptFile.Save();
+                editorControl.CompileTextBox.Text = "Saved";
+            }
+            catch (Exception ex)
+            {
+                editorControl.CompileTextBox.Text = "Save failed: " + ex.Message;
+            }
+        }
+
         private void Save(object sender, EventArgs e)
         {
-            File.WriteAllTextAsync(path, editorControl.AvalonEditor.Text);
+            SaveScript();
         }
 
         private void SaveAs(object sender, EventArgs e)
         {
-            var sfd = new System.Windows.Forms.SaveFileDialog()
+            string? newName = PromptForName(TraderBook.Title + " copy");
+            if (string.IsNullOrWhiteSpace(newName))
+                return;
+
+            try
             {
-                Title = "Save Strategy",
-                CheckFileExists = false,
-                InitialDirectory = "D:\\Dropbox\\Trading\\TradingScripts"
+                var copy = new Data.ScriptFile()
+                {
+                    Language = language,
+                    Name = newName.Trim(),
+                    Code = editorControl.AvalonEditor.Text,
+                    Guid = Guid.NewGuid(),
+                    Modified = DateTime.Now,
+                };
+                copy.Save();
+
+                TraderBook.ScriptFile = copy;
+                TraderBook.Title = copy.Name;
+                editorControl.CompileTextBox.Text = "Saved as " + copy.Name;
+            }
+            catch (Exception ex)
+            {
+                editorControl.CompileTextBox.Text = "Save As failed: " + ex.Message;
+            }
+        }
+
+        private string? PromptForName(string suggested)
+        {
+            var box = new TextBox() { Text = suggested, MinWidth = 300, Margin = new Thickness(10) };
+            var ok = new Button() { Content = "Save", IsDefault = true, Width = 80, Margin = new Thickness(10, 0, 5, 10) };
+            var cancel = new Button() { Content = "Cancel", IsCancel = true, Width = 80, Margin = new Thickness(5, 0, 10, 10) };
+
+            var buttons = new StackPanel() { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+            buttons.Children.Add(ok);
+            buttons.Children.Add(cancel);
+
+            var panel = new StackPanel();
+            panel.Children.Add(box);
+            panel.Children.Add(buttons);
+
+            var window = new Window()
+            {
+                Title = "Save As",
+                Content = panel,
+                SizeToContent = SizeToContent.WidthAndHeight,
+                ResizeMode = ResizeMode.NoResize,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                Owner = Window.GetWindow(this)
             };
 
-            sfd.ShowDialog();
+            ok.Click += (s, args) => window.DialogResult = true;
+            box.Loaded += (s, args) => { box.Focus(); box.SelectAll(); };
 
-            if (sfd.FileName != "")
-            {
-                path = sfd.FileName;
-                File.WriteAllTextAsync(path, editorControl.AvalonEditor.Text);
-            }
+            return window.ShowDialog() == true ? box.Text : null;
         }
 #endif
 

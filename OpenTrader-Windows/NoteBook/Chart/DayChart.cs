@@ -261,7 +261,7 @@ namespace OpenTrader
 
         public DateTime BarToDate(double bar)
         {
-            return traderBook.bars.Date[(int)bar];
+            return traderBook.Bars.Date[(int)bar];
         }
 
         private void StartTrendLine(Data.TrendKind trendKind)
@@ -269,7 +269,7 @@ namespace OpenTrader
             trendLine = new Data.TrendLine()
             {
                 StartDate = BarToDate(barInCanvas),
-                StartPrice = trendKind == Data.TrendKind.Measure ? traderBook.bars.High[barInCanvas] : priceInCanvas,
+                StartPrice = trendKind == Data.TrendKind.Measure ? traderBook.Bars.High[barInCanvas] : priceInCanvas,
                 TrendKind = trendKind,
                 YahooCode = traderBook.mDataFile.YahooCode
             };
@@ -278,13 +278,13 @@ namespace OpenTrader
         private void MidTrendLine()
         {
             trendLine.MidDate = BarToDate(barInCanvas);
-            trendLine.MidPrice = trendLine.TrendKind == Data.TrendKind.Measure ? traderBook.bars.Low[barInCanvas] : priceInCanvas;
+            trendLine.MidPrice = trendLine.TrendKind == Data.TrendKind.Measure ? traderBook.Bars.Low[barInCanvas] : priceInCanvas;
         }
 
         private void EndTrendLine()
         {
             trendLine.EndDate = BarToDate(barInCanvas);
-            trendLine.EndPrice = trendLine.TrendKind == Data.TrendKind.Measure ? traderBook.bars.Low[barInCanvas] : priceInCanvas;
+            trendLine.EndPrice = trendLine.TrendKind == Data.TrendKind.Measure ? traderBook.Bars.Low[barInCanvas] : priceInCanvas;
             trendLine.Save();
             traderBook.TrendLines.Add(trendLine);
         }
@@ -572,7 +572,7 @@ namespace OpenTrader
         private void UpdateBarAndPriceInView(Point point)
         {
             double i = XToBar(point.X);
-            int count = traderBook.mDataFile.bars.Count;
+            int count = traderBook.mDataFile.Bars.Count;
             if (count == 0)
             {
                 // traderBook.DayViewController.UpdateDetailsBar((int)i);
@@ -584,7 +584,7 @@ namespace OpenTrader
                 return;
             }
 
-            System.DateTime date = traderBook.bars.Date[count - 1];
+            System.DateTime date = traderBook.Bars.Date[count - 1];
             if (i > LastBar)
                 i = LastBar;
             if (i < FirstBar)
@@ -595,12 +595,12 @@ namespace OpenTrader
                 if (canvas.Tag is Controls.ChartControl chartControl)
                 {
                     chartControl.UpdateDetails(
-                        traderBook.bars.Date[barInCanvas],
-                        traderBook.bars.Open[barInCanvas],
-                        traderBook.bars.High[barInCanvas],
-                        traderBook.bars.Low[barInCanvas],
-                        traderBook.bars.Close[barInCanvas],
-                        traderBook.bars.Volume[barInCanvas]
+                        traderBook.Bars.Date[barInCanvas],
+                        traderBook.Bars.Open[barInCanvas],
+                        traderBook.Bars.High[barInCanvas],
+                        traderBook.Bars.Low[barInCanvas],
+                        traderBook.Bars.Close[barInCanvas],
+                        traderBook.Bars.Volume[barInCanvas]
                         );
                 }
             }
@@ -628,7 +628,7 @@ namespace OpenTrader
                 var target = trendLine.EndPrice + trendLine.StartPrice - trendLine.MidPrice;
                 measureControl.Target.Content = target.ToString("0.000");
                 var endBar = DateTimeToBar(trendLine.EndDate);
-                var move = 100 * (target - traderBook.bars.Close[endBar]) / traderBook.bars.Close[endBar];
+                var move = 100 * (target - traderBook.Bars.Close[endBar]) / traderBook.Bars.Close[endBar];
                 measureControl.Target.Content = target.ToString("0.00") + "%";
                 chartControl.MeasurePopup.IsOpen = true;
             }
@@ -961,7 +961,7 @@ namespace OpenTrader
 
             for (int bar = FirstBar; bar <= LastBar; bar++)
             {
-                DateTime barDate = traderBook.bars.Date[bar];
+                DateTime barDate = traderBook.Bars.Date[bar];
                 foreach (Data.Dividend dividend in traderBook.Dividends)
                 {
                     DateTime dividendDate = dividend.ExDividend;
@@ -1081,7 +1081,7 @@ namespace OpenTrader
 
             for (int bar = FirstBar; bar <= LastBar; bar++)
             {
-                DateTime barDate = traderBook.TraderScript.bars.Date[bar];
+                DateTime barDate = traderBook.TraderScript.Bars.Date[bar];
                 foreach (Data.Annotation annotation in traderBook.Annotations)
                 {
                     DateTime annotationDate = annotation.Date;
@@ -1101,8 +1101,8 @@ namespace OpenTrader
 
         int DateTimeToBar(DateTime needle)
         {
-            int lastBar = traderBook.TraderScript.bars.Count-1;
-            var date = traderBook.TraderScript.bars.Date;
+            int lastBar = traderBook.TraderScript.Bars.Count-1;
+            var date = traderBook.TraderScript.Bars.Date;
 
             for (int i = lastBar; i >= 0; i--)
             {
@@ -1118,8 +1118,8 @@ namespace OpenTrader
         override protected void DrawLinearTrendLine(Data.TrendLine trendLine)
         {
             bool foundStart = false;
-            int barsCount = traderBook.TraderScript.bars.Count; // used for a bit of speed
-            var date = traderBook.TraderScript.bars.Date; // used for a bit of speed
+            int barsCount = traderBook.TraderScript.Bars.Count; // used for a bit of speed
+            var date = traderBook.TraderScript.Bars.Date; // used for a bit of speed
             var pricePane = traderBook.TraderScript.PricePane;
 
             int startBar = DateTimeToBar(trendLine.StartDate.Date);
@@ -1184,9 +1184,9 @@ namespace OpenTrader
 
             int startBar = 0, midBar = 0, endBar = 0;
 
-            for (int i = 0; i < traderBook.bars.Count; i++)
+            for (int i = 0; i < traderBook.Bars.Count; i++)
             {
-                DateTime date = traderBook.bars.Date[i];
+                DateTime date = traderBook.Bars.Date[i];
                 if (trendLine.StartDate.Date == date.Date)
                     startBar = i;
                 if (trendLine.MidDate.Date == date.Date)
@@ -1220,9 +1220,9 @@ namespace OpenTrader
 
             int startBar = 0, midBar = 0, endBar = 0;
 
-            for (int i = 0; i < traderBook.bars.Count; i++)
+            for (int i = 0; i < traderBook.Bars.Count; i++)
             {
-                DateTime date = traderBook.bars.Date[i];
+                DateTime date = traderBook.Bars.Date[i];
                 if (trendLine.StartDate.Date == date.Date)
                     startBar = i;
                 if (trendLine.MidDate.Date == date.Date)

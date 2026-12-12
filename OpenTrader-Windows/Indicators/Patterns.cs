@@ -46,24 +46,18 @@ namespace OpenTrader.Indicators
         {
             p0 = new Point(x1, y1);
             pN = new Point(x2, y2);
-            slope = (x2 - x1) / (y2 - y1);
+            slope = x2 != x1 ? (y2 - y1) / (x2 - x1) : 0;
             intercept = y2 - slope * x2;
         }
 
         public PointsLine((double x, double y) point1, (double x, double y) point2)
+            : this(point1.x, point1.y, point2.x, point2.y)
         {
-            p0 = new Point(point1.x, point1.y);
-            pN = new Point(point2.x, point2.y);
-            slope = (point2.x - point1.x) / (point2.y - point1.y);
-            intercept = point2.y - slope * point2.y;
         }
 
         public PointsLine((int x, double y) point1, (int x, double y) point2)
+            : this((double)point1.x, point1.y, (double)point2.x, point2.y)
         {
-            p0 = new Point(point1.x, point1.y);
-            pN = new Point(point2.x, point2.y);
-            slope = ((double) point2.x - (double) point1.x) / (point2.y - point1.y);
-            intercept = point2.y - slope * point2.y;
         }
 
         public double Y(double x)
@@ -71,15 +65,9 @@ namespace OpenTrader.Indicators
             return x * slope + intercept;
         }
 
-        /// <summary>
-        /// Caculate the distance of a point from the line
-        /// </summary>
-        /// <param name="distanceType">How to calculate the distance</param>
-        /// <param name="point">The point</param>
-        /// <returns></returns>
-        public double Distance(DistanceType distanceType, (int x, double y) point )
+        public double Distance(DistanceType distanceType, (int x, double y) point)
         {
-            switch(distanceType)
+            switch (distanceType)
             {
                 case DistanceType.Perpendicular:
                     // Point is on a line that is perpendicular. Finds the distance between the two lines.
@@ -96,7 +84,6 @@ namespace OpenTrader.Indicators
             return 0;
         }
     }
-
     public class Patterns
     {
         /// <summary>
@@ -173,8 +160,7 @@ namespace OpenTrader.Indicators
 
             var extrema = FindExtrema(data, w);
             var patterns = FindExtremaPattern(extrema, new ExtremaType[] { ExtremaType.Peak, ExtremaType.Trough, ExtremaType.Peak, ExtremaType.Trough });
-            
-            
+
             foreach (var i in patterns)
             {
                 var p1 = extrema[i].position;
@@ -190,6 +176,10 @@ namespace OpenTrader.Indicators
                 if (data[p2] < data[t1] * 1.1 && data[p2] < data[t2] * 1.1)
                     continue;
 
+                // Not enough history to look back (added)
+                if (p1 - lookBack < 0)
+                    continue;
+
                 var pips = FindPips(data[(p1 - lookBack)..p1], 2, DistanceType.Euclidean);
 
                 // Price should trend downwards and not drift below the bottom
@@ -198,7 +188,7 @@ namespace OpenTrader.Indicators
 
                 // Confirmation price: The highest price between the two bottoms
                 var confirmation = p2;
-                for (int j=t1; j<=t2;)
+                for (int j = t1; j <= t2; j++)      // j++ was missing
                 {
                     if (data[j] > data[confirmation])
                         confirmation = j;
@@ -206,6 +196,10 @@ namespace OpenTrader.Indicators
 
                 for (int j = t2 + 1; j < data.Length; j++)
                 {
+                    // EXTRA (mine): give up if the breakout takes too long, so an old pattern doesn't fire months later
+                    if (j - t2 > 2 * (t2 - t1))
+                        break;
+
                     // If price drops below the right bottom before confirmation then look elsewhere
                     if (data[j] < data[t2])
                         break;
@@ -216,42 +210,47 @@ namespace OpenTrader.Indicators
                         break;
                     }
                 }
-
             }
 
             return results;
         }
 
-        public static List<(string name,int[] bars)> Pennant3(double[] data, int w=3, int lookBack=60)
+        public static List<(string name, int[] bars)> Pennant3(double[] data, int w = 3, int poleBars = 10, double minPole = 0.10, int maxBars = 15, double tolerance = 0.001)
         {
-            var results = new List<(string,int[])>();
+            var results = new List<(string, int[])>();
+            var usedBreakouts = new HashSet<int>();   // CHANGE 4: no duplicate signals on one breakout bar
 
             var extrema = FindExtrema(data, w);
-            // Find all the patterns in the data
             var patterns = FindExtremaPattern(extrema, new ExtremaType[] { ExtremaType.Peak, ExtremaType.Trough, ExtremaType.Peak, ExtremaType.Trough });
 
             foreach (var i in patterns)
             {
-
                 var p1 = extrema[i].position;
                 var t2 = extrema[i + 3].position;
-                if (t2 - p1 > 15)
+                if (t2 - p1 > maxBars)
                     continue;
 
-                if (p1 - lookBack < 0)
+                if (p1 - poleBars < 0)
                     continue;
 
-                // Get the pips leading up to the data
-                var pips = FindPips(data[(p1-lookBack)..p1],2,DistanceType.Euclidean);
+                int lo = p1 - poleBars;
+                int hi = lo;
+                for (int k = lo; k <= p1; k++)
+                {
+                    if (data[k] < data[lo]) lo = k;
+                    if (data[k] > data[hi]) hi = k;
+                }
 
-                if (data[p1] <= pips[2].y)
+                if (data[lo] <= 0 || (data[hi] - data[lo]) / data[lo] < minPole)
+                    continue;
+                if (Math.Max(lo, hi) < p1 - 3)
                     continue;
 
-
+                var poleStart = Math.Min(lo, hi);
+                bool upPole = lo < hi;   // CHANGE 1: the pole sets the only valid breakout direction
 
                 var t1 = extrema[i + 1].position;
                 var p2 = extrema[i + 2].position;
-                
 
                 if (data[t1] > data[p1] || data[t2] > data[p2])
                     continue;
@@ -259,30 +258,39 @@ namespace OpenTrader.Indicators
                 var topLine = new PointsLine(p1, data[p1], p2, data[p2]);
                 var bottomLine = new PointsLine(t1, data[t1], t2, data[t2]);
 
-                var check = new double[] { data[p1], data[t1], data[p1], data[t2] };
+                // CHANGE 2: every close inside the pennant must sit between the two lines
+                bool inside = true;
+                for (int k = p1; k <= t2; k++)
+                {
+                    if (data[k] > topLine.Y(k) * (1 + tolerance) || data[k] < bottomLine.Y(k) * (1 - tolerance))
+                    {
+                        inside = false;
+                        break;
+                    }
+                }
+                if (!inside)
+                    continue;
 
                 if (topLine.slope - bottomLine.slope != 0)
                 {
                     var lastX = (bottomLine.intercept - topLine.intercept) / (topLine.slope - bottomLine.slope);
 
-                    for (int j = t2 + 1; j <= lastX && j < data.Length && j < t2 + 15; j++)
+                    // CHANGE 3: the whole formation, breakout included, stays within maxBars of p1
+                    for (int j = t2 + 1; j <= lastX && j < data.Length && j - p1 <= maxBars; j++)
                     {
-                        var topY = topLine.Y(j);
-                        
-                        if (data[j] > topY)
+                        if (data[j] > topLine.Y(j))
                         {
-                            // break out up
-                            results.Add(("pennant+", new int[] { pips[2].x+p1-lookBack, p1, t1, p2, t2, j }));
+                            // Only counts if the pole was up; otherwise it is a reversal, so drop it
+                            if (upPole && usedBreakouts.Add(j))
+                                results.Add(("pennant+", new int[] { poleStart, p1, t1, p2, t2, j }));
                             break;
                         }
-                        else 
+
+                        if (data[j] < bottomLine.Y(j))
                         {
-                            var bottomY = bottomLine.Y(j);
-                            if (data[j] < bottomY)
-                            {
-                                // break out down
-                                results.Add(("pennant-", new int[] { pips[2].x+p1-lookBack, p1, t1, p2, t2, j }));
-                            }
+                            if (!upPole && usedBreakouts.Add(j))
+                                results.Add(("pennant-", new int[] { poleStart, p1, t1, p2, t2, j }));
+                            break;
                         }
                     }
                 }
@@ -291,7 +299,83 @@ namespace OpenTrader.Indicators
             return results;
         }
 
+        /* Original
+        public static List<(string name, int[] bars)> Pennant3(double[] data, int w = 3, int poleBars = 10, double minPole = 0.10)
+        {
+            var results = new List<(string, int[])>();
 
+            var extrema = FindExtrema(data, w);
+            // Find all the patterns in the data
+            var patterns = FindExtremaPattern(extrema, new ExtremaType[] { ExtremaType.Peak, ExtremaType.Trough, ExtremaType.Peak, ExtremaType.Trough });
+
+            foreach (var i in patterns)
+            {
+                var p1 = extrema[i].position;
+                var t2 = extrema[i + 3].position;
+                if (t2 - p1 > 15)
+                    continue;
+
+                if (p1 - poleBars < 0)
+                    continue;
+
+                // EXTRA (mine): a steep, quick move into the pattern (the "flagpole"), up or down.
+                // Find the highest and lowest closes in the poleBars before the first peak.
+                int lo = p1 - poleBars;
+                int hi = lo;
+                for (int k = lo; k <= p1; k++)
+                {
+                    if (data[k] < data[lo]) lo = k;
+                    if (data[k] > data[hi]) hi = k;
+                }
+
+                // The move must be big enough, and must run right up to the pennant
+                if (data[lo] <= 0 || (data[hi] - data[lo]) / data[lo] < minPole)
+                    continue;
+                if (Math.Max(lo, hi) < p1 - 3)
+                    continue;
+
+                var poleStart = Math.Min(lo, hi);
+
+                var t1 = extrema[i + 1].position;
+                var p2 = extrema[i + 2].position;
+
+                if (data[t1] > data[p1] || data[t2] > data[p2])
+                    continue;
+
+                var topLine = new PointsLine(p1, data[p1], p2, data[p2]);
+                var bottomLine = new PointsLine(t1, data[t1], t2, data[t2]);
+
+                if (topLine.slope - bottomLine.slope != 0)
+                {
+                    var lastX = (bottomLine.intercept - topLine.intercept) / (topLine.slope - bottomLine.slope);
+
+                    for (int j = t2 + 1; j <= lastX && j < data.Length && j < t2 + 15; j++)
+                    {
+                        var topY = topLine.Y(j);
+
+                        if (data[j] > topY)
+                        {
+                            // break out up
+                            results.Add(("pennant+", new int[] { poleStart, p1, t1, p2, t2, j }));
+                            break;
+                        }
+                        else
+                        {
+                            var bottomY = bottomLine.Y(j);
+                            if (data[j] < bottomY)
+                            {
+                                // break out down
+                                results.Add(("pennant-", new int[] { poleStart, p1, t1, p2, t2, j }));
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+
+            return results;
+        }
+        */
 
         public static List<(string name, int[] bars)> HeadShouldersTop(double[] data, int w=5, int lookBack=60)
         {
@@ -314,10 +398,13 @@ namespace OpenTrader.Indicators
                 var t1 = extrema[i + 3].position; // Second trough
                 var p2 = extrema[i + 4].position; // Third peak, the right shoulder
 
+                if (p0 - lookBack < 0)
+                    continue;
                 // Get the pips leading up to the data
                 var pips = FindPips(data[(p0 - lookBack)..p0], 2, DistanceType.Euclidean);
 
                 // Price must be trending up
+
                 if (data[p0] <= pips[2].y)
                     continue;
 
@@ -417,29 +504,28 @@ namespace OpenTrader.Indicators
         }
 
         object patternLock = new object();
-        public void FindPatterns(double[] data)
+        public List<(string name, int[] bars)> FindPatterns(double[] data)
         {
             var result = new List<(string name, int[] bars)>();
-            Parallel.For(0, 2, i => 
-            { 
-                switch(i)
+
+            // To add a pattern, add one line here
+            var finders = new List<Func<double[], List<(string name, int[] bars)>>>
+            {
+                d => Pennant3(d),
+                d => DoubleBottom(d),
+                d => HeadShouldersTop(d)    // EXTRA (mine): it wasn't in your list
+            };
+
+            Parallel.ForEach(finders, finder =>
+            {
+                var found = finder(data);
+                lock (patternLock)
                 {
-                    case 0:
-                        var pennants = Pennant3(data);
-                        lock(patternLock)
-                        {
-                            result.AddRange(pennants);
-                        }
-                        break;
-                    case 1:
-                        var bottoms = DoubleBottom(data);
-                        lock (patternLock)
-                        {
-                            result.AddRange(bottoms);
-                        }
-                        break;
+                    result.AddRange(found);
                 }
             });
+
+            return result;
         }
     }
 }

@@ -148,7 +148,7 @@ namespace OpenTrader.Controls
             if (traderBook.mDataFile != null)
             {
                 ScrollBar.Minimum = 0;
-                ScrollBar.Maximum = (chartType == ChartType.Week ? traderBook.weekBars.Count : traderBook.bars.Count) - chart.BarsInPage;
+                ScrollBar.Maximum = (chartType == ChartType.Week ? traderBook.weekBars.Count : traderBook.Bars.Count) - chart.BarsInPage;
                 ScrollBar.Value = ScrollBar.Maximum; // (parent.bars.Count - 1) > hScrollbar.LargeChange ? (parent.bars.Count - hScrollbar.LargeChange) :
                 ScrollBar.LargeChange = chart.BarsInPage / 2;
             }
