@@ -504,15 +504,15 @@ namespace OpenTrader
             SyntaxTree syntaxTree = CSharpSyntaxTree.ParseText(source);
 
             string assemblyName = Path.GetRandomFileName() + ".dll";
+            var coreDir = Path.GetDirectoryName(typeof(System.Runtime.GCSettings).GetTypeInfo().Assembly.Location)!;
             var refPaths = new[] {
                 typeof(System.Object).GetTypeInfo().Assembly.Location,
                 typeof(Console).GetTypeInfo().Assembly.Location,
-               typeof(OpenTrader.TraderScript).GetTypeInfo().Assembly.Location,
-                Path.Combine(Path.GetDirectoryName(typeof(System.Runtime.GCSettings).GetTypeInfo().Assembly.Location), "System.Runtime.dll"),
-                 Path.Combine(Path.GetDirectoryName(typeof(System.Runtime.GCSettings).GetTypeInfo().Assembly.Location), "System.Drawing.Common.dll"),
-                 Path.Combine(Path.GetDirectoryName(typeof(System.Runtime.GCSettings).GetTypeInfo().Assembly.Location), "System.Drawing.Primitives.dll"),
-                 Path.Combine(Path.GetDirectoryName(typeof(System.Runtime.GCSettings).GetTypeInfo().Assembly.Location), "System.Drawing.dll"),
-                 Path.Combine(Path.GetDirectoryName(typeof(System.Runtime.GCSettings).GetTypeInfo().Assembly.Location), "System.Collections.dll")
+                typeof(OpenTrader.TraderScript).GetTypeInfo().Assembly.Location,
+                Path.Combine(coreDir, "System.Runtime.dll"),
+                typeof(System.Drawing.Bitmap).Assembly.Location,   // System.Drawing.Common.dll
+                typeof(System.Drawing.Point).Assembly.Location,    // System.Drawing.Primitives.dll
+                Path.Combine(coreDir, "System.Collections.dll")
             };
             MetadataReference[] references = refPaths.Select(r => MetadataReference.CreateFromFile(r)).ToArray();
 

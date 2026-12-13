@@ -219,7 +219,7 @@ namespace OpenTrader
         {
             var alertImage = new BitmapImage();
             alertImage.BeginInit();
-            alertImage.UriSource = new Uri("pack://application:,,,/OpenTrader;component/images/Fishing net.png");
+            alertImage.UriSource = new Uri("pack://application:,,,/OpenTrader;component/images/Fishing_net.png");
             alertImage.EndInit();
 
             var propertiesImage = new BitmapImage();

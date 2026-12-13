@@ -771,17 +771,10 @@ namespace OpenTrader
             {
                 return this.BarToX(firstBar, i);
             }
-
             DataSeries ds = (DataSeries)parameters[0];
-            Color color;
-            try
-            {
-                color = (Color)parameters[1];
-            }
-            catch
-            {
-                color = MediaColor((System.Drawing.Color)parameters[1]);
-            }
+            Color color = parameters[1] is System.Drawing.Color drawingColor
+                ? MediaColor(drawingColor)
+                : (Color)parameters[1];
 
             int thickness = (int)parameters[3];
             LineStyle linestyle = (LineStyle)parameters[2];

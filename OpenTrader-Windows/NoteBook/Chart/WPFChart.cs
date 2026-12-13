@@ -15,6 +15,7 @@ namespace OpenTrader
     public class WPFChart : IChart
     {
         protected Canvas canvas;
+        private ScrollBar? hScrollbar;
         public ParameterBar mParameterBar;
         protected double actualHeight;
         protected double actualWidth;

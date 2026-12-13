@@ -46,9 +46,7 @@
     <None Remove="Images\Delete.png" />
     <None Remove="Images\Dividends.png" />
     <None Remove="Images\Download.png" />
-    <None Remove="Images\Edit page.png" />
     <None Remove="Images\Edit.png" />
-    <None Remove="Images\Fishing net.png" />
     <None Remove="Images\Folder.png" />
     <None Remove="Images\Form.png" />
     <None Remove="Images\History.png" />
@@ -58,10 +56,8 @@
     <None Remove="Images\Now.png" />
     <None Remove="Images\Optimise.png" />
     <None Remove="Images\Properties.png" />
-    <None Remove="Images\Save as.png" />
     <None Remove="Images\Save.png" />
     <None Remove="Images\Scenario.png" />
-    <None Remove="Images\Search online.png" />
     <None Remove="Images\Selection.png" />
     <None Remove="Images\Sharesies.png" />
     <None Remove="Images\Spray.png" />
@@ -69,8 +65,6 @@
     <None Remove="Images\Tag.png" />
     <None Remove="Images\Touch.png" />
     <None Remove="Images\Week.png" />
-    <None Remove="Images\Zoom in.png" />
-    <None Remove="Images\Zoom out.png" />
     <None Remove="OpenTrader.png" />
   </ItemGroup>
   
@@ -124,13 +118,13 @@
     <Content Include="Images\Download.png">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
-    <Content Include="Images\Edit page.png">
+    <Content Include="Images\Edit_page.png">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <Content Include="Images\Edit.png">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
-    <Content Include="Images\Fishing net.png">
+    <Content Include="Images\Fishing_net.png">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <Content Include="Images\Folder.png">
@@ -160,7 +154,7 @@
     <Content Include="Images\Properties.png">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
-    <Content Include="Images\Save as.png">
+    <Content Include="Images\Save_as.png">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <Content Include="Images\Save.png">
@@ -169,7 +163,7 @@
     <Content Include="Images\Scenario.png">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
-    <Content Include="Images\Search online.png">
+    <Content Include="Images\Search_online.png">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <Content Include="Images\Selection.png">
@@ -193,10 +187,10 @@
     <Content Include="Images\Week.png">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
-    <Content Include="Images\Zoom in.png">
+    <Content Include="Images\Zoom_in.png">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
-    <Content Include="Images\Zoom out.png">
+    <Content Include="Images\Zoom_out.png">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <Content Include="OpenTrader.png">

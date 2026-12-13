@@ -50,7 +50,7 @@
                     <Image  Source="pack://application:,,,/OpenTrader;component/Images/Sharesies.png" />
                 </Button>
                 <Button Height="24" Name="NewsButton" Margin="1,0,1,0" ToolTip="News" >
-                    <Image  Source="/Images/Search online.png" />
+                    <Image  Source="/Images/Search_online.png" />
                 </Button>
                 <Button Height="24" Click="AnnouncementsButton_Click" Margin="1,0,1,0" ToolTip="Announcements" >
                     <Image  Source="/Images/Announcements.png" />
@@ -65,7 +65,7 @@
                     <Image  Source="/Images/Edit.png" />
                 </Button>
                 <Button Height="24" Click="AlertsButton_Click" Margin="1,0,1,0" ToolTip="Alerts" >
-                    <Image  Source="/Images/Fishing net.png" />
+                    <Image  Source="/Images/Fishing_net.png" />
                 </Button>
                 <Button Height="24" Click="OptimiseButton_Click" Margin="1,0,1,0" ToolTip="Optimise" >
                     <Image  Source="/Images/Optimise.png" />

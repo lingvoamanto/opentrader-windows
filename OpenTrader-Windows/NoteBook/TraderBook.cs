@@ -52,6 +52,7 @@ namespace OpenTrader
         EditorPage mEditorPage;
         PositionPage mPositionPage;
         ProfitPage mProfitPage;
+        LogPage? mLogPage;
         // private string typeName = null;
         private object traderScript;
         private object weekScript;

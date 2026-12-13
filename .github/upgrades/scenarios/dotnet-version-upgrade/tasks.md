@@ -9,4 +9,4 @@ Upgrade the OpenTrader-Windows WPF application from .NET 5 to .NET 10 using an a
 ## Tasks
 - ✅ 01-upgrade-wpf-project: Upgrade the WPF project and resolve compatibility changes ([Content](tasks/01-upgrade-wpf-project/task.md), [Progress](tasks/01-upgrade-wpf-project/progress-details.md))
 - 🔲 01-upgrade-wpf-project: Upgrade the WPF project and resolve compatibility changes
-- 🔲 02-final-validation: Validate the upgraded solution and runtime-sensitive changes
+- 🔄 02-final-validation: Validate the upgraded solution and runtime-sensitive changes ([Content](tasks/02-final-validation/task.md))
