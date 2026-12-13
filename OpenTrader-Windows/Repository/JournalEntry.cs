@@ -23,10 +23,6 @@ namespace OpenTrader.Data
         }
 
         #region data contract
-        [DataMember]
-        public Guid Guid { get; set; }
-        [DataMember]
-        public int Id { get; set; }
         private DateTime date;
         private string notes;
         [DataMember]

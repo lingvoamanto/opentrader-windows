@@ -101,7 +101,11 @@ namespace OpenTrader.Windows
 
         private void SaveButton_Click(object sender, RoutedEventArgs e)
         {
-            journalEntry?.Save();
+            if (journalEntry == null)
+                return;
+
+            journalEntry.Notes = Editor.Text;
+            journalEntry.Save();
         }
 
         private void DeleteButton_Click(object sender, RoutedEventArgs e)
