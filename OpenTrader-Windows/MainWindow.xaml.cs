@@ -253,6 +253,12 @@ namespace OpenTrader
             dsReadCurrent.Icon = new Image() { Source = currentImage};
             dataSetMenu.Items.Add(dsReadCurrent);
 
+            var dsOptimiseAll = new MenuItem();
+            dsOptimiseAll.Header = "Optimise all";
+            dsOptimiseAll.Click += OptimiseAll_Click;
+            dsOptimiseAll.Icon = new Image() { Source = propertiesImage };
+            dataSetMenu.Items.Add(dsOptimiseAll);
+
             var candleData = new MenuItem();
             candleData.Header = "Candle data";
             candleData.Click += CandleDataButton_Click;
@@ -324,6 +330,30 @@ namespace OpenTrader
                 }
             }
         }
+        private void OptimiseAll_Click(object sender, RoutedEventArgs e)
+        {
+            // Take the data set from the node that was right-clicked, as DataFileReadRange_Click does
+            if (sender is not MenuItem { Parent: ContextMenu { PlacementTarget: TreeViewItem { Tag: DataSet ds } } })
+                return;
+
+            if (traderBook == null)
+            {
+                MessageBox.Show(this, "Open a strategy first.", "Optimise all", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            var originalCursor = Mouse.OverrideCursor;
+            Mouse.OverrideCursor = System.Windows.Input.Cursors.Wait;
+            try
+            {
+                new Optimisation(traderBook).OptimiseAll(ds);
+            }
+            finally
+            {
+                Mouse.OverrideCursor = originalCursor;
+            }
+        }
+
 
         void DataSetProperties_Click(object sender, RoutedEventArgs e)
         {
