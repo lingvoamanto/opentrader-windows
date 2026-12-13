@@ -29,7 +29,7 @@ namespace OpenTrader.Data
         }
         #region database structure
 
-        static string tableName = "datasets";
+        public const string tableName = "datasets";
 
         public static string TableName { get { return tableName; } }
 
@@ -142,9 +142,10 @@ namespace OpenTrader.Data
                                     + "'name' TEXT(25), "
                                     + "'yahooprefix' TEXT(255), "
                                     + "'yahoosuffix' TEXT(255), "
-                                    + "'liquidity' TEXT(255), "
+                                    + "'liquidity' REAL, "
                                     + "'exchange' TEXT(255), "
-                                    + "'yahooindex' TEXT(255) "
+                                    + "'yahoo_index' TEXT(255), "
+                                    + "'guid' TEXT(36) "
                                     + ")";
                 dbCommand.ExecuteNonQuery();
 
@@ -174,11 +175,10 @@ namespace OpenTrader.Data
         }
 
         // A private constructor, just for GetAll()
-        private DataSet(DataSets dataSets, int id, string path, string name, string yahooPrefix, string yahooSuffix, double liquidity, string? exchange=null)
+        private DataSet(DataSets dataSets, int id, string name, string yahooPrefix, string yahooSuffix, double liquidity, string? exchange=null)
         {
             this.datasets = dataSets;
             this.Id = id;
-            this.Path = path;
             this.mName = name;
             this.mYahooPrefix = yahooPrefix;
             this.mYahooSuffix = yahooSuffix;
@@ -197,22 +197,21 @@ namespace OpenTrader.Data
 
             // Get each dataset				
             var dbDataSetsCommand = Repository.Connection.CreateCommand();
-            dbDataSetsCommand.CommandText = "SELECT id, path, name, yahooprefix, yahoosuffix, liquidity,exchange, yahoo_index, guid FROM datasets";
+            dbDataSetsCommand.CommandText = "SELECT id, name, yahooprefix, yahoosuffix, liquidity,exchange, yahoo_index, guid FROM datasets";
             var dbReader = dbDataSetsCommand.ExecuteReader();
 
             while (dbReader.Read())
             {
                 int id = dbReader.GetInt32(0);
-                string path = dbReader.GetString(1);
-                string name = dbReader.GetString(2);
-                string yahooPrefix = dbReader.IsDBNull(3) ? "" : dbReader.GetString(3);
-                string yahooSuffix = dbReader.IsDBNull(4) ? "" : dbReader.GetString(4);
-                double liquidity = dbReader.IsDBNull(5) ? 10000.0 : dbReader.GetDouble(5);
-                string exchange = dbReader.IsDBNull(6) ? "" : dbReader.GetString(6);
-                string yahooIndex = dbReader.IsDBNull(7) ? "" : dbReader.GetString(7);
-                string guidString = dbReader.IsDBNull(8) ? "" : dbReader.GetString(8);
+                string name = dbReader.GetString(1);
+                string yahooPrefix = dbReader.IsDBNull(2) ? "" : dbReader.GetString(2);
+                string yahooSuffix = dbReader.IsDBNull(3) ? "" : dbReader.GetString(3);
+                double liquidity = dbReader.IsDBNull(4) ? 10000.0 : dbReader.GetDouble(4);
+                string exchange = dbReader.IsDBNull(5) ? "" : dbReader.GetString(5);
+                string yahooIndex = dbReader.IsDBNull(6) ? "" : dbReader.GetString(6);
+                string guidString = dbReader.IsDBNull(7) ? "" : dbReader.GetString(7);
 
-                DataSet dataSet = new DataSet(dataSets, id, path, name, yahooPrefix, yahooSuffix, liquidity,exchange);
+                DataSet dataSet = new DataSet(dataSets, id, name, yahooPrefix, yahooSuffix, liquidity,exchange);
                 dataSet.YahooIndex = yahooIndex;
                 dataSet.Guid = new Guid(guidString);
 
@@ -226,20 +225,12 @@ namespace OpenTrader.Data
             return dataSets;
         }
 
-        public void Add( bool useExchange = false )
+        public void Add()
         {
             DirectoryInfo datasetDirectoryInfo = null;
-            if (! string.IsNullOrEmpty(this.Path))
-            {
-                datasetDirectoryInfo = new DirectoryInfo(this.Path);
-                if( string.IsNullOrEmpty(this.Name) )
-                    mName = datasetDirectoryInfo.Name;
-            }
+
             var dbCommand = Repository.Connection.CreateCommand();
-            if (useExchange)
-                dbCommand.CommandText = "SELECT id, name, yahooprefix, yahoosuffix, liquidity,exchange,yahoo_index FROM datasets WHERE exchange='" + this.Exchange + "'"; 
-            else
-                dbCommand.CommandText = "SELECT id, name, yahooprefix, yahoosuffix, liquidity,exchange,yahoo_index FROM datasets WHERE path='" + this.Path + "'";
+            dbCommand.CommandText = "SELECT id, name, yahooprefix, yahoosuffix, liquidity,exchange,yahoo_index FROM datasets WHERE exchange='" + this.Exchange + "'"; 
 
             var dbDataSetsReader = dbCommand.ExecuteReader();
 
@@ -249,8 +240,8 @@ namespace OpenTrader.Data
                 // this is really new so create it's entry in the database
                 dbDataSetsReader.Close();
 
-                dbCommand.CommandText = "INSERT INTO 'datasets' ('path','name','exchange') VALUES "
-                                    + "('" + this.Path + "',"
+                dbCommand.CommandText = "INSERT INTO 'datasets' ('name','exchange') VALUES "
+                                    + "('" 
                                     + "'" + mName + "'," 
                                     + "'" + mExchange + "'" 
                                     + ")";
@@ -268,7 +259,7 @@ namespace OpenTrader.Data
 
                 if (this.ShouldSync())
                 {
-                    Transaction.Add("insert", tableName, this.Id, this.Serialise());
+                    Transaction.Add("insert", tableName, this.Id, this.Guid, this.Serialise());
                 }
             }
             else

@@ -18,6 +18,7 @@ using ILGPU.Frontend;
 using System.Transactions;
 using System.Windows.Markup;
 using System.Xml.XPath;
+using Newtonsoft.Json.Linq;
 #endif
 
 namespace OpenTrader.Data
@@ -64,7 +65,7 @@ namespace OpenTrader.Data
         #endregion data contract
 
         #region database structure
-        static string tableName = "trend_lines";
+        public const string tableName = "trend_lines";
         public static string TableName { get { return tableName; } }
 
         static List<Repository.Column> tableColumns = new List<Repository.Column>() {
@@ -184,7 +185,7 @@ namespace OpenTrader.Data
                 if (o.ShouldSync())
                 {
                     string json = o.Serialise();
-                    Transaction.Add("update", tableName, o.Id, json);
+                    Transaction.Add("update", tableName, o.Id, o.Guid, json);
                 }
             }
             else
@@ -220,7 +221,7 @@ namespace OpenTrader.Data
 #if __WINDOWS__
                     string json = o.Serialise();
                     DebugHelper.WriteLine(json);
-                    Transaction.Add("insert", tableName, o.Id, json);
+                    Transaction.Add("insert", tableName, o.Id, o.Guid, json);
 #endif
                 }
             }
@@ -230,59 +231,18 @@ namespace OpenTrader.Data
 
         static public TrendLine Deserialise(string data)
         {
-            var sr = new StringReader(data);
-            var reader = new JsonTextReader(sr);
+            var jObject = JObject.Parse(data);
             var trendLine = new TrendLine();
-            object? propertyName = "";
-            // {
-            while (reader.Read())
-            {
-                switch (reader.TokenType)
-                {
-                    case JsonToken.PropertyName:
-                        propertyName = reader.Value;
-                        break;
-                    case JsonToken.String:
-                        if (reader.Value != null && propertyName != null)
-                        {
-                            long seconds;
-                            switch (propertyName)
-                            {
-                                case "Guid":
-                                    trendLine.Guid = new Guid((string)reader.Value);
-                                    break;
-                                case "StartDate":
-                                    seconds = (long)reader.Value;
-                                    trendLine.StartDate = DateTime.UnixEpoch.AddSeconds(seconds);
-                                    break;
-                                case "StartPrice":
-                                    trendLine.StartPrice = (double) reader.Value;
-                                    break;
-                                case "EndDate":
-                                    seconds = (long)reader.Value;
-                                    trendLine.EndDate = DateTime.UnixEpoch.AddSeconds(seconds);
-                                    break;
-                                case "EndPrice":
-                                    trendLine.EndPrice = (double)reader.Value;
-                                    break;
-                                case "YahooCode":
-                                    trendLine.YahooCode = (string)reader.Value;
-                                    break;
-                                case "TrendKind":
-                                    trendLine.TrendKind = (TrendKind) (int) reader.Value;
-                                    break;
-                                case "MidPrice":
-                                    trendLine.MidPrice = (double)reader.Value;
-                                    break;
-                                case "MidDate":
-                                    seconds = (long)reader.Value;
-                                    trendLine.MidDate = DateTime.UnixEpoch.AddSeconds(seconds);
-                                    break;
-                            }
-                        }
-                        break;
-                }
-            }
+
+            trendLine.Guid = jObject.FetchGuid("Guid");
+            trendLine.StartDate = jObject.FetchUnixTime("StartDate");
+            trendLine.StartPrice = jObject.FetchDouble("StartPrice");
+            trendLine.EndDate = jObject.FetchUnixTime("EndDate");
+            trendLine.EndPrice = jObject.FetchDouble("EndPrice");
+            trendLine.YahooCode = jObject.FetchString("YahooCode");
+            trendLine.TrendKind = (TrendKind)jObject.FetchInt("TrendKind");
+            trendLine.MidPrice = jObject.FetchDouble("MidPrice");
+            trendLine.MidDate = jObject.FetchUnixTime("MidDate");
 
             return trendLine;
         }

@@ -10,6 +10,7 @@ namespace OpenTrader
         public static void Remove(object o, string tableName, bool syncing = false)
         {
             int id = (int)o.GetType().GetProperty("Id").GetValue(o, null);
+            Guid guid = (Guid)o.GetType().GetProperty("Guid").GetValue(o, null);
             var dbCommand = Repository.Connection.CreateCommand();
             dbCommand.CommandText = "DELETE FROM " + tableName + " WHERE id=" + id.ToString();
             dbCommand.ExecuteNonQuery();
@@ -18,13 +19,14 @@ namespace OpenTrader
             {
                 var method = o.GetType().GetMethod("Serialise",0,new Type[] { } );
                 string json = (string) method.Invoke(o, null);
-                Transaction.Add("delete", tableName, id, json);
+                Transaction.Add("delete", tableName, id, guid, json);
             }
         }
 
         internal static bool Save(object o, string tableName, List<Repository.Column> tableColumns, bool syncing = false)
         {
             int id = (int)o.GetType().GetProperty("Id").GetValue(o, null);
+            Guid guid = (Guid)o.GetType().GetProperty("Guid").GetValue(o, null);
             bool shouldSync = (bool)o.GetType().GetMethod("ShouldSync").Invoke(o, null);
             bool inserted = false;
             var command = Repository.Connection.CreateCommand();
@@ -43,7 +45,7 @@ namespace OpenTrader
                 if (shouldSync)
                 {
                     string json = (string) o.GetType().GetMethod("Serialise").Invoke(o, null);
-                    Transaction.Add("update", tableName, id, json);
+                    Transaction.Add("update", tableName, id, guid, json);
                 }
             }
             else
@@ -71,7 +73,7 @@ namespace OpenTrader
                 {
                     string json = (string)o.GetType().GetMethod("Serialise").Invoke(o, null);
                     DebugHelper.WriteLine(json);
-                    Transaction.Add("insert", tableName, id, json);
+                    Transaction.Add("insert", tableName, id, guid, json);
                 }
             }
 
@@ -113,6 +115,12 @@ namespace OpenTrader
                         break;
                     case "enum":
                         commandText += "," + columns[i].Name + " INTEGER " + columns[i].Modifiers;
+                        break;
+                    case "guid":
+                        commandText += "," + columns[i].Name + " TEXT (36)" + columns[i].Modifiers;
+                        break;
+                    case "byte[]":
+                        commandText += "," + columns[i].Name + " BLOB " + columns[i].Modifiers;
                         break;
                 }
 

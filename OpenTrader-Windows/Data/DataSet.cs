@@ -25,7 +25,6 @@ namespace OpenTrader.Data
     {
         public DataSets datasets;
 
-        public string Path;
         public string mName;
         public string mYahooPrefix;
         public string mYahooSuffix;
@@ -117,10 +116,9 @@ namespace OpenTrader.Data
             }
         }
 
-        public DataSet(DataSets datasets, string path)
+        public DataSet(DataSets datasets)
         {
             this.datasets = datasets;
-            this.Path = path;
         }
 
 #if __WINDOWS__

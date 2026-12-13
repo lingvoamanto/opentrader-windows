@@ -16,6 +16,7 @@ using System.Text;
 using System.Linq;
 using Newtonsoft.Json;
 using System.Data.SQLite;
+using Newtonsoft.Json.Linq;
 
 namespace OpenTrader.Data
 {
@@ -41,7 +42,7 @@ namespace OpenTrader.Data
 #endregion data contract
 
 #region database structure
-        static string tableName = "trades";
+        public const string tableName = "trades";
         public static string TableName { get { return tableName; } }
 
         static List<Repository.Column> tableColumns = new List<Repository.Column>() {
@@ -190,60 +191,19 @@ namespace OpenTrader.Data
 
         static public Trade Deserialise(string data)
         {
-            var sr = new StringReader(data);
-            var reader = new JsonTextReader(sr);
+            var jObject = JObject.Parse(data);
             var trade = new Trade();
-            object? propertyName = "";
 
-            while (reader.Read())
-            {
-                switch (reader.TokenType)
-                {
-                    case JsonToken.PropertyName:
-                        propertyName = reader.Value;
-                        break;
-                    case JsonToken.String:
-                        if (reader.Value != null && propertyName != null)
-                        {
-                            long seconds;
-                            switch (propertyName)
-                            {
-                                case "Guid":
-                                    trade.Guid = new Guid((string)reader.Value);
-                                    break;
-                                case "YahooCode":
-                                    trade.YahooCode = (string)reader.Value;
-                                    break;
-                                case "Signal":
-                                    trade.signal = (string)reader.Value;
-                                    break;
-                                case "Strategy":
-                                    trade.Strategy = (string)reader.Value;
-                                    break;
-                                case "Quantity":
-                                    trade.Quantity = (double)reader.Value;
-                                    break;
-                                case "Date":
-                                    seconds = (long)reader.Value;
-                                    trade.Date = DateTime.UnixEpoch.AddSeconds(seconds);
-                                    break;
-                                case "Fee":
-                                    trade.Fee = (double)reader.Value;
-                                    break;
-                                case "Price":
-                                    trade.Price = (double)reader.Value;
-                                    break;
-                                case "Stop":
-                                    trade.Stop = (double)reader.Value;
-                                    break;
-                                case "Target":
-                                    trade.Target = (double)reader.Value;
-                                    break;
-                            }
-                        }
-                        break;
-                }
-            }
+            trade.Guid = jObject.FetchGuid("Guid");
+            trade.YahooCode = jObject.FetchString("YahooCode");
+            trade.signal = jObject.FetchString("Signal");
+            trade.Strategy = jObject.FetchString("Strategy");
+            trade.Quantity = jObject.FetchDouble("Quantity");
+            trade.Date = jObject.FetchUnixTime("Date");
+            trade.Fee = jObject.FetchDouble("Fee");
+            trade.Price = jObject.FetchDouble("Price");
+            trade.Stop = jObject.FetchDouble("Stop");
+            trade.Target = jObject.FetchDouble("Target");
 
             return trade;
         }

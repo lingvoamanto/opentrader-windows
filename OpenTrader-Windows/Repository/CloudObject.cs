@@ -43,7 +43,7 @@ namespace OpenTrader.Data
                 if (this.ShouldSync())
                 {
                     string json = this.Serialise();
-                    Transaction.Add("update", tableName, this.Id, json);
+                    Transaction.Add("update", tableName, this.Id, this.Guid,json);
                 }
             }
             else
@@ -79,7 +79,7 @@ namespace OpenTrader.Data
 #if __WINDOWS__
                     string json = this.Serialise();
                     DebugHelper.WriteLine(json);
-                    Transaction.Add("insert", tableName, this.Id, json);
+                    Transaction.Add("insert", tableName, this.Id, this.Guid, json);
 #endif
                 }
             }

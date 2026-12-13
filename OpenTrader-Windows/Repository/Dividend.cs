@@ -51,7 +51,7 @@ namespace OpenTrader.Data
 #endregion properties
 
 #region database
-        static string tableName = "dividends";
+        public const string tableName = "dividends";
         public static string TableName { get { return tableName; } }
 
         static List<Repository.Column> tableColumns = new List<Repository.Column>() {
@@ -76,6 +76,23 @@ namespace OpenTrader.Data
         static public Dividend Get(int id) =>
             Repository.Get(typeof(Dividend), tableName, tableColumns, id) as Dividend;
         static public List<Dividend> GetAll() => GetAll(tableName, tableColumns);
+
+        static public Dividend Deserialise(string data)
+        {
+            var jObject = JObject.Parse(data);
+            var dividend = new Dividend();
+
+            dividend.Guid = jObject.FetchGuid("Guid");
+            dividend.YahooCode = jObject.FetchString("YahooCode");
+            dividend.ExDividend = jObject.FetchUnixTime("ExDividend");
+            dividend.Period = jObject.FetchString("Period");
+            dividend.Amount = jObject.FetchDouble("Amount");
+            dividend.Supp = jObject.FetchDouble("Supp");
+            dividend.Imputation = jObject.FetchDouble("Imputation");
+            dividend.Payable = jObject.FetchUnixTime("Payable");
+
+            return dividend;
+        }
 
         override public string Serialise()
         {
