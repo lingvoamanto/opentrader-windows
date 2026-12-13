@@ -210,19 +210,9 @@ namespace OpenTrader.Data
                 }
                 if (o.ShouldSync() && !syncing)
                 {
-#if __MACOS__
-                    var obj = new Foundation.NSObject();
-                    obj.InvokeOnMainThread(() => {
-                        string json = o.Serialise();
-                        DebugHelper.WriteLine(json);
-                        Transaction.Add("insert", tableName, o.Id, json);
-                    });
-#endif
-#if __WINDOWS__
                     string json = o.Serialise();
                     DebugHelper.WriteLine(json);
                     Transaction.Add("insert", tableName, o.Id, o.Guid, json);
-#endif
                 }
             }
 
