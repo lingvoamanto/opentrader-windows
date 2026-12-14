@@ -1300,8 +1300,9 @@ Dispatcher.Invoke(() => NetworkText.Text = IsConnected ? "Connected" : "Internet
         {
             if (item.Guid == Guid.Empty)
             {
-                item.Guid = Guid.NewGuid;
+                item.Guid = Guid.NewGuid();
                 item.Save();
+                continue;
             }
 
             var transaction = new Transaction()
