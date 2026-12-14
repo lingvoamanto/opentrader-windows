@@ -1299,7 +1299,10 @@ Dispatcher.Invoke(() => NetworkText.Text = IsConnected ? "Connected" : "Internet
         foreach (var item in items)
         {
             if (item.Guid == Guid.Empty)
-                continue;   // never send a record the cloud can't identify
+            {
+                item.Guid = Guid.NewGuid;
+                item.Save();
+            }
 
             var transaction = new Transaction()
             {
