@@ -156,12 +156,20 @@ public class Transaction : IRepository<Transaction>
 
     public static async System.Threading.Tasks.Task SyncUp()
     {
+        var machine = Preference.Get(Preference.Machine);
+        var user = Preference.Get(Preference.OpenTraderUser);
+        var password = Preference.Get(Preference.OpenTraderPassword);
+
+        SoapClient.User = user.Value;
+        SoapClient.Password = password.Value;
+        SoapClient.Machine = machine.Value;
+
         List<Transaction> transactions = Transaction.GetSynced(false);
         foreach (Transaction transaction in transactions)
         {
             var results = await SoapClient.AddTransaction(transaction);
-            if (results == null || !results.Any())
-                return;               // leave it queued and try again next tick
+            if (!results.First().success)
+                return;               // leave it queued and try again next time
             transaction.Remove();
         }
     }
