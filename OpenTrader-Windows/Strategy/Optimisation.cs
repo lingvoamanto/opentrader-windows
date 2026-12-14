@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Reflection;
+using System.Threading.Tasks;
 
 namespace OpenTrader
 {
@@ -20,7 +21,11 @@ namespace OpenTrader
         double MutationRate;
         int MaxGenerations;
         MethodInfo? fitnessMethod;
+        MethodInfo? fitnessAllMethod;     // GetFitness(Phenotype, DataSet): scores a whole data set
         PropertyInfo? fitnessProperty;
+
+        // Set by OptimiseAll while it runs; null for an ordinary single-stock Optimise
+        private OpenTrader.Data.DataSet? dataSet;
 
         private readonly Random random = new Random();   // .NET 6+: could use Random.Shared instead
         private const int MaxAttemptsPerSlot = 20;       // my addition: guards against endless loops
@@ -66,23 +71,69 @@ namespace OpenTrader
             if (fitnessMethod != null && fitnessMethod.ReturnType != typeof(double))
                 throw new InvalidOperationException("GetFitness(Phenotype) must return double.");
 
+            // EXTRA (mine): the whole-data-set version, used by OptimiseAll
+            fitnessAllMethod = scriptType.GetMethod("GetFitness", new Type[] { typeof(Phenotype), typeof(OpenTrader.Data.DataSet) });
+            if (fitnessAllMethod != null && fitnessAllMethod.ReturnType != typeof(double))
+                throw new InvalidOperationException("GetFitness(Phenotype, DataSet) must return double.");
+
             fitnessProperty = scriptType.GetProperty("Fitness");
             if (fitnessProperty != null && fitnessProperty.PropertyType != typeof(double))
                 throw new InvalidOperationException("The Fitness property must be of type double.");
 
-            if (fitnessMethod == null && fitnessProperty == null)
+            if (fitnessMethod == null && fitnessProperty == null && fitnessAllMethod == null)
                 throw new InvalidOperationException("The script needs a GetFitness(Phenotype) method or a Fitness property.");
 
             GenePool = new List<Phenotype>();
             Offspring = new List<Phenotype>();
         }
 
+        // Optimise against the current data file only
         public void Optimise()
         {
-            stopwatch.Restart();
+            dataSet = null;
+            Run();
+        }
+
+        // Optimise against every data file in a data set. The script scores each individual
+        // through its GetFitness(Phenotype, DataSet) method.
+        public void OptimiseAll(OpenTrader.Data.DataSet ds)
+        {
+            if (fitnessAllMethod == null)
+            {
+                traderbook.LogWriteLine("Error optimising (OptimiseAll) The script needs a GetFitness(Phenotype, DataSet) method to optimise a whole data set.");
+                return;
+            }
+
+            // Make sure every file's bars are loaded, as the Calibrate button does
+            Parallel.ForEach(ds.DataFiles, df =>
+            {
+                if (df.Bars.Close.Count < 1)
+                {
+                    try { df.Read(); }
+                    catch { }
+                }
+            });
+
+            dataSet = ds;
             try
             {
-                traderbook.LogWriteLine($"Optimising: pool of {GenePoolSize}, {OffspringSize} children a generation, up to {MaxGenerations} generations");
+                Run();
+            }
+            finally
+            {
+                dataSet = null;
+            }
+        }
+
+        private void Run()
+        {
+            stopwatch.Restart();
+            GenePool.Clear();
+            Offspring.Clear();
+            try
+            {
+                string target = dataSet == null ? "" : $" across {dataSet.DataFiles.Count()} data files";
+                traderbook.LogWriteLine($"Optimising{target}: pool of {GenePoolSize}, {OffspringSize} children a generation, up to {MaxGenerations} generations");
                 Seed();
                 traderbook.LogWriteLine($"Seeded {GenePool.Count} individuals, best fitness {GenePool[0].Fitness:0.####} ({FormatTime(stopwatch.Elapsed)})");
 
@@ -103,16 +154,38 @@ namespace OpenTrader
                         $"elapsed {FormatTime(elapsed)}, about {FormatTime(remaining)} to go");
                 }
 
-                // Re-run the best one so the script is left holding its parameters
-                GetFitness(GenePool[0]);
+                // Leave the script holding the best parameters
+                if (dataSet != null)
+                    ApplyParameters(GenePool[0]);   // the whole-data-set method doesn't set them itself
+                else
+                    GetFitness(GenePool[0]);
+
                 traderbook.RunTraderScript();                 // run the script with the best parameters
                 traderbook.ChartControl?.BuildParameters();   // rebuild the parameter boxes so they show the new values
                 traderbook.ChartControl?.UpdateChartLayout(); // ask the chart itself to redraw
+                traderbook.LogWriteLine("Best parameters: " + string.Join(", ",
+                    Parameters.Select((p, i) => $"{p.Name} {GenePool[0].Chromosomes[i]:0.####}")));
                 traderbook.LogWriteLine($"Finished in {FormatTime(stopwatch.Elapsed)}, best fitness {GenePool[0].Fitness:0.####}");
             }
             catch (Exception e)
             {
                 traderbook.LogWriteLine("Error optimising (Optimise) " + e);
+            }
+        }
+
+        // Sets the script's parameters from an individual without re-running the script for each one
+        private void ApplyParameters(Phenotype phenotype)
+        {
+            bool wasPaused = traderbook.DrawingPaused;
+            traderbook.DrawingPaused = true;
+            try
+            {
+                for (int i = 0; i < Parameters.Count; i++)
+                    Parameters[i].Value = phenotype.Chromosomes[i];
+            }
+            finally
+            {
+                traderbook.DrawingPaused = wasPaused;
             }
         }
 
@@ -188,6 +261,15 @@ namespace OpenTrader
 
         public void GetFitness(Phenotype phenotype)
         {
+            // EXTRA (mine): when optimising a whole data set the script scores it itself
+            if (dataSet != null)
+            {
+                if (fitnessAllMethod == null)
+                    throw new InvalidOperationException("The script needs a GetFitness(Phenotype, DataSet) method to optimise a whole data set.");
+                phenotype.Fitness = (double)fitnessAllMethod.Invoke(traderbook.TraderScript, new object[] { phenotype, dataSet })!;
+                return;
+            }
+
             if (fitnessMethod != null)
             {
                 traderbook.ClearCache();
@@ -217,7 +299,7 @@ namespace OpenTrader
 
         public void ShowSolution()
         {
-            // traderbook.Section.AppendPage( new OptimisationView(Parameters,GenePool), new Label("Genetic") ); 
+            // traderbook.Section.AppendPage( new OptimisationView(Parameters,GenePool), new Label("Genetic") );
         }
 
         public double TotalFitness
@@ -296,5 +378,5 @@ namespace OpenTrader
         }
     }
 
-    
+
 }

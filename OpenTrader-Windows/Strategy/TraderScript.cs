@@ -308,7 +308,9 @@ namespace OpenTrader
                 this.TraderBook.EditorPage.WriteLine(message + " when trying to execute");
             }
 
-            if (!TraderBook.DrawingPaused)
+            // Only the day chart feeds the Positions and Profit pages. The week script
+            // runs on week bars, so its bar numbers mean something different.
+            if (!TraderBook.DrawingPaused && chartType == ChartType.Day)
             {
                 if (Positions.Count > 0)
                 {
@@ -330,6 +332,8 @@ namespace OpenTrader
             }
 
         }
+
+        public void LogWriteLine(string text) => TraderBook.LogWriteLine(text);
     }
 }
 

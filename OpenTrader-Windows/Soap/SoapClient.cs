@@ -368,7 +368,7 @@ namespace OpenTrader
                  success: bool.Parse((string)x.Element("success"))
             ));
 
-            results.First();
+            var first = results.First();
             return results;
         }
 

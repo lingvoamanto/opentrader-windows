@@ -257,11 +257,17 @@ Dispatcher.Invoke(() => NetworkText.Text = IsConnected ? "Connected" : "Internet
         dsReadCurrent.Icon = new Image() { Source = currentImage};
         dataSetMenu.Items.Add(dsReadCurrent);
 
-        var candleData = new MenuItem();
-        candleData.Header = "Candle data";
-        candleData.Click += CandleDataButton_Click;
-        candleData.Icon = new Image() { Source = candleImage };
-        dataSetMenu.Items.Add(candleData);
+            var dsOptimiseAll = new MenuItem();
+            dsOptimiseAll.Header = "Optimise all";
+            dsOptimiseAll.Click += OptimiseAll_Click;
+            dsOptimiseAll.Icon = new Image() { Source = propertiesImage };
+            dataSetMenu.Items.Add(dsOptimiseAll);
+
+            var candleData = new MenuItem();
+            candleData.Header = "Candle data";
+            candleData.Click += CandleDataButton_Click;
+            candleData.Icon = new Image() { Source = candleImage };
+            dataSetMenu.Items.Add(candleData);
 
         var dsReadHistorical = new MenuItem();
         dsReadHistorical.Header = "Read historical";
@@ -324,20 +330,44 @@ Dispatcher.Invoke(() => NetworkText.Text = IsConnected ? "Connected" : "Internet
                     item.Items.Add(child);                      
                 }
 
-                treeView.Items.Add(item);
+                    treeView.Items.Add(item);
+                }
             }
         }
-    }
-
-    void DataSetProperties_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is MenuItem menuItem)
+        private void OptimiseAll_Click(object sender, RoutedEventArgs e)
         {
-            if (menuItem.Tag is DataSet ds)
+            // Take the data set from the node that was right-clicked, as DataFileReadRange_Click does
+            if (sender is not MenuItem { Parent: ContextMenu { PlacementTarget: TreeViewItem { Tag: DataSet ds } } })
+                return;
+
+            if (traderBook == null)
             {
-                dataSet = ds;
+                MessageBox.Show(this, "Open a strategy first.", "Optimise all", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            var originalCursor = Mouse.OverrideCursor;
+            Mouse.OverrideCursor = System.Windows.Input.Cursors.Wait;
+            try
+            {
+                new Optimisation(traderBook).OptimiseAll(ds);
+            }
+            finally
+            {
+                Mouse.OverrideCursor = originalCursor;
             }
         }
+
+
+        void DataSetProperties_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is MenuItem menuItem)
+            {
+                if (menuItem.Tag is DataSet ds)
+                {
+                    dataSet = ds;
+                }
+            }
 
         if (dataSet != null)
         {
@@ -1269,7 +1299,11 @@ Dispatcher.Invoke(() => NetworkText.Text = IsConnected ? "Connected" : "Internet
         foreach (var item in items)
         {
             if (item.Guid == Guid.Empty)
-                continue;   // never send a record the cloud can't identify
+            {
+                item.Guid = Guid.NewGuid();
+                item.Save();
+                continue;
+            }
 
             var transaction = new Transaction()
             {
