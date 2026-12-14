@@ -1318,6 +1318,32 @@ Dispatcher.Invoke(() => NetworkText.Text = IsConnected ? "Connected" : "Internet
         }
     }
 
+    private async void UploadScriptFiles_Click(object sender, RoutedEventArgs e)
+    {
+        var items = ScriptFile.GetAll();
+        var machine = Preference.Get(Preference.Machine);
+        foreach (var item in items)
+        {
+            if (item.Guid == Guid.Empty)
+            {
+                item.Guid = Guid.NewGuid();
+                item.Save();
+                continue;
+            }
+
+            var transaction = new Transaction()
+            {
+                Data = item.Serialise(),
+                Guid = item.Guid,
+                Machine = machine.Value,
+                FileName = ScriptFile.TableName,
+                Method = "update"
+            };
+            var results = await SoapClient.AddTransaction(transaction);
+            var result = results.First();
+        }
+    }
+
     public void UpdateForeground()
     {
         if (TreeView == null || TreeView.Items == null)

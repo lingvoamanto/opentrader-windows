@@ -34,6 +34,7 @@
                 <MenuItem Header="Upload CandleData" Click="UploadCandleData_Click" />
                 <MenuItem Header="Create DataFile Guids" Click="DataFileGuids_Click" />
                 <MenuItem Header="Upload DataFiles" Click="UploadDataFile_Click" />
+                <MenuItem Header="Upload ScriptFiles" Click="UploadScriptFiles_Click" />
             </MenuItem>
             <MenuItem Header="Strategy" >
                 <MenuItem Header="New">
