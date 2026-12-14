@@ -26,8 +26,17 @@ namespace OpenTrader
         internal static bool Save(object o, string tableName, List<Repository.Column> tableColumns, bool syncing = false)
         {
             int id = (int)o.GetType().GetProperty("Id").GetValue(o, null);
-            Guid guid = (Guid)o.GetType().GetProperty("Guid").GetValue(o, null);
             bool shouldSync = (bool)o.GetType().GetMethod("ShouldSync").Invoke(o, null);
+            Guid guid = Guid.Empty;
+            if (shouldSync)
+            {
+                guid = (Guid) (o.GetType().GetProperty("Guid").GetValue(o, null) ?? Guid.Empty);
+                if (guid == Guid.Empty)
+                {
+                    guid = Guid.NewGuid();
+                    o.GetType().GetProperty("Guid").SetValue(o, guid);
+                }
+            }
             bool inserted = false;
             var command = Repository.Connection.CreateCommand();
             command.CommandText = Repository.SelectCommand(tableName, tableColumns, true) + " WHERE id=" + id.ToString();
