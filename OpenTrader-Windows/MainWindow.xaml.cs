@@ -174,7 +174,7 @@ Dispatcher.Invoke(() => NetworkText.Text = IsConnected ? "Connected" : "Internet
         GetYahooCookies();
 
         var startTimeSpan = System.TimeSpan.Zero;
-        var periodTimeSpan = System.TimeSpan.FromMinutes(10);
+        var periodTimeSpan = System.TimeSpan.FromSeconds(30);
 
         var timer = new System.Threading.Timer(async (e) =>
         {
@@ -215,9 +215,6 @@ Dispatcher.Invoke(() => NetworkText.Text = IsConnected ? "Connected" : "Internet
 
 
         treeView = TreeView;
-
-
-
     }
 
 

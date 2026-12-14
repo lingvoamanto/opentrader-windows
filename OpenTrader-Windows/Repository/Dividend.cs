@@ -30,10 +30,6 @@ namespace OpenTrader.Data
 
         #region properties
         [DataMember]
-        public Guid Guid { get; set; }
-        [DataMember]
-        public int Id { get; set; }
-        [DataMember]
         public string YahooCode { get; set; }
         [DataMember]
         public DateTime ExDividend { get; set; }
@@ -136,6 +132,11 @@ namespace OpenTrader.Data
         }
 
         public static void CreateTable() => Repository.CreateTable(tableName, tableColumns);
+        public static void Configure()
+        {
+            CreateTable();
+            Register(CloudSaver<Dividend>.Instance);
+        }
         public void Initialise() { }
 #endregion required methods
 

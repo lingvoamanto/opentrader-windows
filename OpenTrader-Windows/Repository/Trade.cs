@@ -73,6 +73,10 @@ namespace OpenTrader.Data
         static public List<Trade> GetAll() => GetAll(tableName, tableColumns);
 
         public static void CreateTable() => Repository.CreateTable(tableName, tableColumns);
+        public static void Configure()
+        {
+            CreateTable();
+        }
         public void Initialise() { }
 
         #endregion required methods

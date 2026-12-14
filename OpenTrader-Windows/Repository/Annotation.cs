@@ -27,17 +27,15 @@ namespace OpenTrader.Data
         }
 
         #region data contract
-        public Guid Guid { get; set; }
-        public int Id { get; set; }
         private DateTime date;
         public DateTime Date { get { return date; } set { date = value; } }
         public double Price { get; set; }
         volatile private string text;
         public string Text { get { return text; } set { text = value; } }
         public string YahooCode { get; set; }
-#endregion data contract
+        #endregion data contract
 
-#region database structure
+        #region database structure
         public const string tableName = "annotations";
         override public string GetTableName() => tableName;
         public static string TableName { get { return tableName; } }
@@ -60,7 +58,6 @@ namespace OpenTrader.Data
         static public Annotation Get(int id) =>
             Repository.Get(typeof(Annotation), tableName, tableColumns, id) as Annotation;
         static public List<Annotation> GetAll() => GetAll(tableName, tableColumns);
-        public bool ShouldSync() => true;
         override public string Serialise()
         {
             var sb = new System.Text.StringBuilder();
@@ -88,6 +85,11 @@ namespace OpenTrader.Data
 
 
         public static void CreateTable() => Repository.CreateTable(tableName, tableColumns);
+        public static void Configure()
+        {
+            CreateTable();
+            Register(CloudSaver<Annotation>.Instance);
+        }
         public void Initialise() { }
 
         override public Annotation Deserialise(string data)

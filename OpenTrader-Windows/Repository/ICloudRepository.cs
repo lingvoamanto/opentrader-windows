@@ -10,5 +10,8 @@ namespace OpenTrader
     {
         public Guid Guid { get; set; }
 
+        static abstract string TableName { get; }
+        static abstract void CreateTable();
+        static abstract void Configure();
     }
 }

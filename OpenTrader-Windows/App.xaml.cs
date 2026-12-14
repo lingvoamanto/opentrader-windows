@@ -21,12 +21,12 @@ public partial class App : Application
         Data.DataSet.Configure();
         DataFile.Configure();
         Bar.CreateTable();
-        Trade.CreateTable();
-        CandleData.CreateTable();
-        ScriptFile.CreateTable();
-        JournalEntry.CreateTable();
+        Trade.Configure();
+        CandleData.Configure();
+        ScriptFile.Configure();
+        JournalEntry.Configure();
         TrendLine.CreateTable();
-        Dividend.CreateTable();
-        Data.Annotation.CreateTable();
+        Dividend.Configure();
+        Data.Annotation.Configure();
     }
 }

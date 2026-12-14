@@ -31,8 +31,6 @@ namespace OpenTrader.Data
 
         #region data contract
         [DataMember]
-        public int Id { get; set; }
-        [DataMember]
         public string Name { get; set; }
         [DataMember]
         public Guid DataSetGuid { get; set; }
@@ -168,6 +166,11 @@ namespace OpenTrader.Data
 
         public void Initialise() { }
         public static void CreateTable() => Repository.CreateTable(tableName, TableColumns);
+        public static void Configure()
+        {
+            CreateTable();
+            Register(CloudSaver<CandleData>.Instance);
+        }
 
         #endregion required methods
 
