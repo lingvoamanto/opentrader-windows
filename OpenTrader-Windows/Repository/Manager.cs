@@ -48,8 +48,7 @@ namespace OpenTrader
                 command = Repository.Connection.CreateCommand();
                 command.CommandText = Repository.UpdateCommand(tableName, tableColumns);
                 Repository.AddParameters(command, tableColumns, o, true);
-                command.ExecuteNonQuery();
-                
+                command.ExecuteNonQuery();           
 
                 if (shouldSync)
                 {

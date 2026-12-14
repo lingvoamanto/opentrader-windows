@@ -736,36 +736,39 @@ namespace OpenTrader.Data
 
         void ConvertBarsToWeeks()
         {
+            if (Bars.Count == 0)
+                return;
+
             DateTime currentWeek = Bars.Date[0];
 
             // This week starts on Monday
-            if( currentWeek.DayOfWeek == DayOfWeek.Sunday )
+            if (currentWeek.DayOfWeek == DayOfWeek.Sunday)
             {
                 currentWeek = currentWeek.AddDays(-6);
             }
             else
             {
-                currentWeek = currentWeek.AddDays(1- (int)currentWeek.DayOfWeek);
+                currentWeek = currentWeek.AddDays(1 - (int)currentWeek.DayOfWeek);
             }
 
-            double open=Bars.Open[0], high=Bars.High[0], low=Bars.Low[0], close=Bars.Close[0], volume=Bars.Volume[0];
+            double open = Bars.Open[0], high = Bars.High[0], low = Bars.Low[0], close = Bars.Close[0], volume = Bars.Volume[0];
 
-            for(int i=1; i<Bars.Count;i++)
+            for (int i = 1; i < Bars.Count; i++)
             {
-                if((Bars.Date[i] - currentWeek).TotalDays > 6)
+                if ((Bars.Date[i] - currentWeek).TotalDays > 6)
                 {
                     weekBars.Add(currentWeek, open, high, low, close, volume);
                     currentWeek = Bars.Date[i];
                     if (currentWeek.DayOfWeek == DayOfWeek.Sunday)
                     {
                         currentWeek = currentWeek.AddDays(-6);
-                        
+
                     }
                     else
                     {
-                        currentWeek = currentWeek.AddDays(1-(int)currentWeek.DayOfWeek);
+                        currentWeek = currentWeek.AddDays(1 - (int)currentWeek.DayOfWeek);
                         open = Bars.Open[i];
-                        high = Bars.High[i]; 
+                        high = Bars.High[i];
                         low = Bars.Low[i];
                         close = Bars.Close[i];
                         volume = Bars.Volume[i];
@@ -773,9 +776,9 @@ namespace OpenTrader.Data
                 }
                 else
                 {
-                    if ( high < Bars.High[i] )
+                    if (high < Bars.High[i])
                         high = Bars.High[i];
-                    if( low > Bars.Low[i] )
+                    if (low > Bars.Low[i])
                         low = Bars.Low[i];
                     close = Bars.Close[i];
                     volume += Bars.Volume[i];

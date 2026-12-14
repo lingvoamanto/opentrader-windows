@@ -35,15 +35,17 @@ namespace OpenTrader.Data
 
             if (reader.Read())
             {
+                // The row already exists locally (found by id or guid), so use its id
+                this.Id = Convert.ToInt32(reader["id"]);
                 reader.Close();
                 command = Repository.Connection.CreateCommand();
                 command.CommandText = Repository.UpdateCommand(tableName, tableColumns);
                 Repository.AddParameters(command, tableColumns, this, true);
                 command.ExecuteNonQuery();
-                if (this.ShouldSync())
+                if (this.ShouldSync() && !syncing)
                 {
                     string json = this.Serialise();
-                    Transaction.Add("update", tableName, this.Id, this.Guid,json);
+                    Transaction.Add("update", tableName, this.Id, this.Guid, json);
                 }
             }
             else
@@ -68,19 +70,9 @@ namespace OpenTrader.Data
                 }
                 if (this.ShouldSync() && !syncing)
                 {
-#if __MACOS__
-                    var obj = new Foundation.NSObject();
-                    obj.InvokeOnMainThread(() => {
-                        string json = o.Serialise();
-                        DebugHelper.WriteLine(json);
-                        Transaction.Add("insert", tableName, o.Id, json);
-                    });
-#endif
-#if __WINDOWS__
                     string json = this.Serialise();
                     DebugHelper.WriteLine(json);
                     Transaction.Add("insert", tableName, this.Id, this.Guid, json);
-#endif
                 }
             }
 

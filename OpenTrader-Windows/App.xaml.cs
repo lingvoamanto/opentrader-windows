@@ -20,6 +20,7 @@ public partial class App : Application
         Preference.CreateTable();
         Data.DataSet.CreateTable();
         DataFile.CreateTable();
+        Bar.CreateTable();
         Trade.CreateTable();
         CandleData.CreateTable();
         ScriptFile.CreateTable();
