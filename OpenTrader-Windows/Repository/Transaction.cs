@@ -200,6 +200,7 @@ public class Transaction : IRepository<Transaction>
             if (transaction.Guid == Guid.Empty)
             {
                 lastTimeStamp.Value = transaction.TimeStamp.ToString("yyyy-MM-dd HH:mm:ss.fff");
+                lastTimeStamp.Save();
                 continue;   // never process a record the cloud coudn't identify
             }
 
@@ -279,6 +280,15 @@ public class Transaction : IRepository<Transaction>
                                 annotation.Remove(true);
                         }
                         break;
+                    case ScriptFile.tableName:
+                        {
+                            var scriptFile = OpenTrader.Data.ScriptFile.Deserialise(transaction.Data);
+                            if (transaction.Method == "insert" || transaction.Method == "update")
+                                scriptFile.Save(true);
+                            else if (transaction.Method == "remove")
+                                scriptFile.Remove(true);
+                        }
+                        break;
                     case "transaction":
                         {
 
@@ -294,10 +304,11 @@ public class Transaction : IRepository<Transaction>
                 return;
             }
 
-            lastTimeStamp.Value = transaction.TimeStamp.ToString("yyyy-MM-dd HH:mm:ss.fff"); 
+            lastTimeStamp.Value = transaction.TimeStamp.ToString("yyyy-MM-dd HH:mm:ss.fff");
+            lastTimeStamp.Save();
         }
 
-        lastTimeStamp.Save();
+
         isSyncing = false;
     }
 

@@ -1,5 +1,6 @@
 ﻿using Accord.Audio;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using OpenTrader.Data;
 using System;
 using System.Collections.Generic;
@@ -23,7 +24,7 @@ namespace OpenTrader.Data
         public string Code { get; set; }
         public DateTime Modified { get; set; }
 
-        static string tableName = "scripts";
+        public const string tableName = "scripts";
         public static string TableName { get { return tableName; } }
 
         static List<Repository.Column> tableColumns = new List<Repository.Column>() {
@@ -65,52 +66,14 @@ namespace OpenTrader.Data
 
         static public ScriptFile Deserialise(string data)
         {
-            var sr = new StringReader(data);
-            var reader = new JsonTextReader(sr);
+            var jObject = JObject.Parse(data);
             var scriptFile = new ScriptFile();
-            object? propertyName = "";
 
-            while (reader.Read())
-            {
-                switch (reader.TokenType)
-                {
-                    case JsonToken.PropertyName:
-                        propertyName = reader.Value;
-                        break;
-                    case JsonToken.String:
-                        if (reader.Value != null && propertyName != null)
-                        {
-                            switch (propertyName)
-                            {
-                                case "Guid":
-                                    scriptFile.Guid = new Guid((string)reader.Value);
-                                    break;
-                                case "Name":
-                                    scriptFile.Name = (string)reader.Value;
-                                    break;
-                                case "Code":
-                                    scriptFile.Code = (string)reader.Value;
-                                    break;
-                            }
-                        }
-                        break;
-                    case JsonToken.Integer:
-                    case JsonToken.Float:
-                        if (reader.Value != null && propertyName != null)
-                        {
-                            switch (propertyName)
-                            {
-                                case "Modified":
-                                    scriptFile.Modified = DateTime.UnixEpoch.AddSeconds(Convert.ToDouble(reader.Value));
-                                    break;
-                                case "Language":
-                                    scriptFile.Language = (Language)Convert.ToInt32(reader.Value);
-                                    break;
-                            }
-                        }
-                        break;
-                }
-            }
+            scriptFile.Guid = jObject.FetchGuid("Guid");
+            scriptFile.Name = jObject.FetchString("Name");
+            scriptFile.Code = jObject.FetchString("Code");
+            scriptFile.Language = (Language)jObject.FetchInt("Language");
+            scriptFile.Modified = jObject.FetchUnixTime("Modified");
 
             return scriptFile;
         }

@@ -2,17 +2,7 @@
 using System.IO;
 using System.Collections.Generic;
 using System.Linq;
-#if __IOS__
-using UIKit;
-using Mono.Data.Sqlite;
-#endif
-#if __MACOS__
-using AppKit;
-using Mono.Data.Sqlite;
-#endif
-#if __WINDOWS__
 using System.Data.SQLite;
-#endif
 using System.Reflection;
 using SoapHttpClient;
 using SoapHttpClient.Enums;
