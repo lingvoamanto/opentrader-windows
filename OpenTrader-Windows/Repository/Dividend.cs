@@ -52,6 +52,7 @@ namespace OpenTrader.Data
 
 #region database
         public const string tableName = "dividends";
+        public override string GetTableName() => tableName;
         public static string TableName { get { return tableName; } }
 
         static List<Repository.Column> tableColumns = new List<Repository.Column>() {
@@ -77,21 +78,20 @@ namespace OpenTrader.Data
             Repository.Get(typeof(Dividend), tableName, tableColumns, id) as Dividend;
         static public List<Dividend> GetAll() => GetAll(tableName, tableColumns);
 
-        static public Dividend Deserialise(string data)
+        override public Dividend Deserialise(string data)
         {
             var jObject = JObject.Parse(data);
-            var dividend = new Dividend();
 
-            dividend.Guid = jObject.FetchGuid("Guid");
-            dividend.YahooCode = jObject.FetchString("YahooCode");
-            dividend.ExDividend = jObject.FetchUnixTime("ExDividend");
-            dividend.Period = jObject.FetchString("Period");
-            dividend.Amount = jObject.FetchDouble("Amount");
-            dividend.Supp = jObject.FetchDouble("Supp");
-            dividend.Imputation = jObject.FetchDouble("Imputation");
-            dividend.Payable = jObject.FetchUnixTime("Payable");
+            Guid = jObject.FetchGuid("Guid");
+            YahooCode = jObject.FetchString("YahooCode");
+            ExDividend = jObject.FetchUnixTime("ExDividend");
+            Period = jObject.FetchString("Period");
+            Amount = jObject.FetchDouble("Amount");
+            Supp = jObject.FetchDouble("Supp");
+            Imputation = jObject.FetchDouble("Imputation");
+            Payable = jObject.FetchUnixTime("Payable");
 
-            return dividend;
+            return this;
         }
 
         override public string Serialise()

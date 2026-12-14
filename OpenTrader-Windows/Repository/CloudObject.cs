@@ -4,17 +4,30 @@ using System.Data.SQLite;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using System.Windows.Documents;
 
 namespace OpenTrader.Data
 {
-    abstract public class CloudObject<T> : RepositoryObject where T : ICloudRepository<T>, new()
+    abstract public class CloudObject
     {
+        abstract public void NotifySave(object sender, bool syncing);
+        abstract public void NotifyRemove(object sender, bool syncing);
+        public abstract string GetTableName();
         public abstract string Serialise();
-        public bool ShouldSync() => true;
-
         public Guid Guid { get; set; }
         public int Id { get; set; }
+    }
+
+    abstract public class CloudObject<T> : CloudObject where T : CloudObject<T>, new()
+    {
+        public abstract T Deserialise(string data);
+        public static void Register(IReceiver<T> receiver) => RepositoryNotifier<T>.Instance.Register(receiver);
+        public static void Deregister(IReceiver<T> receiver) => RepositoryNotifier<T>.Instance.Deregister(receiver);
+        override public void NotifySave(object sender, bool syncing = false) => RepositoryNotifier<T>.Instance.NotifySave(sender, (T)this, syncing);
+        override public void NotifyRemove(object sender, bool syncing) => RepositoryNotifier<T>.Instance.NotifyRemove(sender, (T)this, syncing);
+
+        public bool ShouldSync() => true;
+
+
 
         internal bool Save(string tableName, List<Repository.Column> tableColumns, bool syncing = false)
         {
@@ -76,6 +89,7 @@ namespace OpenTrader.Data
                 }
             }
 
+            NotifySave(null, syncing);
             return inserted;
         }
 

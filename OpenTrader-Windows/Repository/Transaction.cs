@@ -210,7 +210,7 @@ public class Transaction : IRepository<Transaction>
                 {
                     case OpenTrader.Data.DataSet.tableName:
                         {
-                            var dataSet = OpenTrader.Data.DataSet.Deserialise(transaction.Data);
+                            var dataSet = new Data.DataSet().Deserialise(transaction.Data);
                             if (transaction.Method == "insert" || transaction.Method == "update")
                                 dataSet.Save(true);
                             else if (transaction.Method == "remove")
@@ -219,7 +219,7 @@ public class Transaction : IRepository<Transaction>
                         break;
                     case DataFile.tableName:
                         {
-                            var dataFile = DataFile.Deserialise(transaction.Data);
+                            var dataFile = new DataFile().Deserialise(transaction.Data);
                             if (transaction.Method == "insert" || transaction.Method == "update")
                                 dataFile.Save(true);
                             else if (transaction.Method == "remove")
@@ -228,7 +228,7 @@ public class Transaction : IRepository<Transaction>
                         break;
                     case CandleData.tableName:
                         {
-                            var candleData = CandleData.Deserialise(transaction.Data);
+                            var candleData = new CandleData().Deserialise(transaction.Data);
                             if (transaction.Method == "insert" || transaction.Method == "update")
                                 candleData.Save(true);
                             else if (transaction.Method == "remove")
@@ -237,7 +237,7 @@ public class Transaction : IRepository<Transaction>
                         break;
                     case JournalEntry.tableName:
                         {
-                            var journalEntry = JournalEntry.Deserialise(transaction.Data);
+                            var journalEntry = new JournalEntry().Deserialise(transaction.Data);
                             if (transaction.Method == "insert" || transaction.Method == "update")
                                 journalEntry.Save(true);
                             else if (transaction.Method == "remove")
@@ -246,7 +246,7 @@ public class Transaction : IRepository<Transaction>
                         break;
                     case TrendLine.tableName:
                         {
-                            var trendLine = TrendLine.Deserialise(transaction.Data);
+                            var trendLine = new TrendLine().Deserialise(transaction.Data);
                             if (transaction.Method == "insert" || transaction.Method == "update")
                                 trendLine.Save(true);
                             else if (transaction.Method == "remove")
@@ -255,7 +255,7 @@ public class Transaction : IRepository<Transaction>
                         break;
                     case Dividend.tableName:
                         {
-                            var dividend = Dividend.Deserialise(transaction.Data);
+                            var dividend = new Dividend().Deserialise(transaction.Data);
                             if (transaction.Method == "insert" || transaction.Method == "update")
                                 dividend.Save(true);
                             else if (transaction.Method == "remove")
@@ -264,7 +264,7 @@ public class Transaction : IRepository<Transaction>
                         break;
                     case Trade.tableName:
                         {
-                            var trade = Trade.Deserialise(transaction.Data);
+                            var trade = new Trade().Deserialise(transaction.Data);
                             if (transaction.Method == "insert" || transaction.Method == "update")
                                 trade.Save(true);
                             else if (transaction.Method == "remove")
@@ -273,7 +273,7 @@ public class Transaction : IRepository<Transaction>
                         break;
                     case OpenTrader.Data.Annotation.tableName:
                         {
-                            var annotation = OpenTrader.Data.Annotation.Deserialise(transaction.Data);
+                            var annotation = new Data.Annotation().Deserialise(transaction.Data);
                             if (transaction.Method == "insert" || transaction.Method == "update")
                                 annotation.Save(true);
                             else if (transaction.Method == "remove")
@@ -282,7 +282,7 @@ public class Transaction : IRepository<Transaction>
                         break;
                     case ScriptFile.tableName:
                         {
-                            var scriptFile = OpenTrader.Data.ScriptFile.Deserialise(transaction.Data);
+                            var scriptFile = new ScriptFile().Deserialise(transaction.Data);
                             if (transaction.Method == "insert" || transaction.Method == "update")
                                 scriptFile.Save(true);
                             else if (transaction.Method == "remove")

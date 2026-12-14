@@ -25,6 +25,7 @@ namespace OpenTrader.Data
         public DateTime Modified { get; set; }
 
         public const string tableName = "scripts";
+        public override string GetTableName() => tableName;
         public static string TableName { get { return tableName; } }
 
         static List<Repository.Column> tableColumns = new List<Repository.Column>() {
@@ -64,18 +65,17 @@ namespace OpenTrader.Data
             return sb.ToString();
         }
 
-        static public ScriptFile Deserialise(string data)
+        override public ScriptFile Deserialise(string data)
         {
             var jObject = JObject.Parse(data);
-            var scriptFile = new ScriptFile();
 
-            scriptFile.Guid = jObject.FetchGuid("Guid");
-            scriptFile.Name = jObject.FetchString("Name");
-            scriptFile.Code = jObject.FetchString("Code");
-            scriptFile.Language = (Language)jObject.FetchInt("Language");
-            scriptFile.Modified = jObject.FetchUnixTime("Modified");
+            Guid = jObject.FetchGuid("Guid");
+            Name = jObject.FetchString("Name");
+            Code = jObject.FetchString("Code");
+            Language = (Language)jObject.FetchInt("Language");
+            Modified = jObject.FetchUnixTime("Modified");
 
-            return scriptFile;
+            return this;
         }
 
         public static void CreateTable() => Repository.CreateTable(tableName, tableColumns);

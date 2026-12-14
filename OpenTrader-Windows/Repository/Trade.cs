@@ -43,6 +43,7 @@ namespace OpenTrader.Data
 
 #region database structure
         public const string tableName = "trades";
+        override public string GetTableName() => tableName;
         public static string TableName { get { return tableName; } }
 
         static List<Repository.Column> tableColumns = new List<Repository.Column>() {
@@ -189,23 +190,22 @@ namespace OpenTrader.Data
             return sb.ToString();
         }
 
-        static public Trade Deserialise(string data)
+        override public Trade Deserialise(string data)
         {
             var jObject = JObject.Parse(data);
-            var trade = new Trade();
 
-            trade.Guid = jObject.FetchGuid("Guid");
-            trade.YahooCode = jObject.FetchString("YahooCode");
-            trade.signal = jObject.FetchString("Signal");
-            trade.Strategy = jObject.FetchString("Strategy");
-            trade.Quantity = jObject.FetchDouble("Quantity");
-            trade.Date = jObject.FetchUnixTime("Date");
-            trade.Fee = jObject.FetchDouble("Fee");
-            trade.Price = jObject.FetchDouble("Price");
-            trade.Stop = jObject.FetchDouble("Stop");
-            trade.Target = jObject.FetchDouble("Target");
+            Guid = jObject.FetchGuid("Guid");
+            YahooCode = jObject.FetchString("YahooCode");
+            signal = jObject.FetchString("Signal");
+            Strategy = jObject.FetchString("Strategy");
+            Quantity = jObject.FetchDouble("Quantity");
+            Date = jObject.FetchUnixTime("Date");
+            Fee = jObject.FetchDouble("Fee");
+            Price = jObject.FetchDouble("Price");
+            Stop = jObject.FetchDouble("Stop");
+            Target = jObject.FetchDouble("Target");
 
-            return trade;
+            return this;
         }
 
         public static void UpdateGuids() => UpdateGuids(tableName, tableColumns);

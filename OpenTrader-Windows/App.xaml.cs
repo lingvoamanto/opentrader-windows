@@ -18,8 +18,8 @@ public partial class App : Application
     {
         Transaction.CreateTable();
         Preference.CreateTable();
-        Data.DataSet.CreateTable();
-        DataFile.CreateTable();
+        Data.DataSet.Configure();
+        DataFile.Configure();
         Bar.CreateTable();
         Trade.CreateTable();
         CandleData.CreateTable();

@@ -1,5 +1,6 @@
 ﻿using Accord.Audio;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using OpenTrader.Data;
 using System;
 using System.Collections.Generic;
@@ -17,7 +18,8 @@ namespace OpenTrader.Data
         public string Json { get; set; }
         public DateTime Modified { get; set; }
 
-        static string tableName = "scripts";
+        public const string  tableName = "scripts";
+        public override string GetTableName() => tableName;
         public static string TableName { get { return tableName; } }
 
         static List<Repository.Column> tableColumns = new List<Repository.Column>() {
@@ -56,47 +58,17 @@ namespace OpenTrader.Data
             return sb.ToString();
         }
 
-        static Model Deserialise(string data)
+        override public Model Deserialise(string data)
         {
-            var sr = new StringReader(data);
-            var reader = new JsonTextReader(sr);
-            var model = new Model();
-            object? propertyName = "";
+            var jObject = JObject.Parse(data);
 
-            while (reader.Read())
-            {
-                switch (reader.TokenType)
-                {
-                    case JsonToken.PropertyName:
-                        propertyName = reader.Value;
-                        break;
-                    case JsonToken.String:
-                        if (reader.Value != null && propertyName != null)
-                        {
-                            switch (propertyName)
-                            {
-                                case "Guid":
-                                    model.Guid = new Guid((string)reader.Value);
-                                    break;
-                                case "Name":
-                                    model.Name = (string)reader.Value;
-                                    break;
-                                case "Modified":
-                                    model.Modified = DateTime.UnixEpoch.AddSeconds((double)reader.Value);
-                                    break;
-                                case "Json":
-                                    model.Json = (string)reader.Value;
-                                    break;
-                                case "Language":
-                                    model.Language = (Language)(int)reader.Value;
-                                    break;
-                            }
-                        }
-                        break;
-                }
-            }
+            Guid = jObject.FetchGuid("Guid");
+            Name = jObject.FetchString("Name");
+            Modified = jObject.FetchUnixTime("Modified");
+            Json = jObject.FetchString("Json");
+            Language = (Language)jObject.FetchInt("Language");
 
-            return model;
+            return this;
         }
 
 

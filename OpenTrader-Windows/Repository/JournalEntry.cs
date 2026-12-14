@@ -36,6 +36,7 @@ namespace OpenTrader.Data
 
 #region database structure
         public const string tableName = "journal_entries";
+        public override string GetTableName() => tableName;
         public static string TableName { get { return tableName; } }
 
         static List<Repository.Column> tableColumns = new List<Repository.Column>() {
@@ -80,17 +81,16 @@ namespace OpenTrader.Data
             return sb.ToString();
         }
 
-        static public JournalEntry Deserialise(string data)
+        override public JournalEntry Deserialise(string data)
         {
             var jObject = JObject.Parse(data);
-            var journalEntry = new JournalEntry();
 
-            journalEntry.Guid = jObject.FetchGuid("Guid");
-            journalEntry.YahooCode = jObject.FetchString("YahooCode");
-            journalEntry.Notes = jObject.FetchString("Notes");
-            journalEntry.Date = jObject.FetchUnixTime("Date");
+            Guid = jObject.FetchGuid("Guid");
+            YahooCode = jObject.FetchString("YahooCode");
+            Notes = jObject.FetchString("Notes");
+            Date = jObject.FetchUnixTime("Date");
 
-            return journalEntry;
+            return this;
         }
 
         public static void CreateTable() => Repository.CreateTable(tableName, tableColumns);

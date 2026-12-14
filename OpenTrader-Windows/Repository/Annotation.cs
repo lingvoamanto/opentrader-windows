@@ -39,6 +39,7 @@ namespace OpenTrader.Data
 
 #region database structure
         public const string tableName = "annotations";
+        override public string GetTableName() => tableName;
         public static string TableName { get { return tableName; } }
 
         static List<Repository.Column> tableColumns = new List<Repository.Column>() {
@@ -89,18 +90,17 @@ namespace OpenTrader.Data
         public static void CreateTable() => Repository.CreateTable(tableName, tableColumns);
         public void Initialise() { }
 
-        static public Annotation Deserialise(string data)
+        override public Annotation Deserialise(string data)
         {
             var jObject = JObject.Parse(data);
-            var annotation = new Annotation();
 
-            annotation.Guid = jObject.FetchGuid("Guid");
-            annotation.YahooCode = jObject.FetchString("YahooCode");
-            annotation.Text = jObject.FetchString("Text");
-            annotation.Date = jObject.FetchUnixTime("Date");
-            annotation.Price = jObject.FetchDouble("Price");
+            Guid = jObject.FetchGuid("Guid");
+            YahooCode = jObject.FetchString("YahooCode");
+            Text = jObject.FetchString("Text");
+            Date = jObject.FetchUnixTime("Date");
+            Price = jObject.FetchDouble("Price");
 
-            return annotation;
+            return this;
         }
 
         #endregion required methods

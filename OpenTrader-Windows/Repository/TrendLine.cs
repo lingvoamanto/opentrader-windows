@@ -31,7 +31,7 @@ namespace OpenTrader.Data
     }
 
     [DataContract]
-    public partial class TrendLine : IRepository<TrendLine>
+    public partial class TrendLine : CloudObject<TrendLine>
     {
         public TrendLine()
         {
@@ -66,6 +66,7 @@ namespace OpenTrader.Data
 
         #region database structure
         public const string tableName = "trend_lines";
+        public override string GetTableName() => tableName;
         public static string TableName { get { return tableName; } }
 
         static List<Repository.Column> tableColumns = new List<Repository.Column>() {
@@ -219,25 +220,24 @@ namespace OpenTrader.Data
             return inserted;
         }
 
-        static public TrendLine Deserialise(string data)
+        override public TrendLine Deserialise(string data)
         {
             var jObject = JObject.Parse(data);
-            var trendLine = new TrendLine();
 
-            trendLine.Guid = jObject.FetchGuid("Guid");
-            trendLine.StartDate = jObject.FetchUnixTime("StartDate");
-            trendLine.StartPrice = jObject.FetchDouble("StartPrice");
-            trendLine.EndDate = jObject.FetchUnixTime("EndDate");
-            trendLine.EndPrice = jObject.FetchDouble("EndPrice");
-            trendLine.YahooCode = jObject.FetchString("YahooCode");
-            trendLine.TrendKind = (TrendKind)jObject.FetchInt("TrendKind");
-            trendLine.MidPrice = jObject.FetchDouble("MidPrice");
-            trendLine.MidDate = jObject.FetchUnixTime("MidDate");
+            Guid = jObject.FetchGuid("Guid");
+            StartDate = jObject.FetchUnixTime("StartDate");
+            StartPrice = jObject.FetchDouble("StartPrice");
+            EndDate = jObject.FetchUnixTime("EndDate");
+            EndPrice = jObject.FetchDouble("EndPrice");
+            YahooCode = jObject.FetchString("YahooCode");
+            TrendKind = (TrendKind)jObject.FetchInt("TrendKind");
+            MidPrice = jObject.FetchDouble("MidPrice");
+            MidDate = jObject.FetchUnixTime("MidDate");
 
-            return trendLine;
+            return this;
         }
 
-        public string Serialise()
+        override public string Serialise()
         {
             var sb = new System.Text.StringBuilder();
             StringWriter sw = new StringWriter(sb);

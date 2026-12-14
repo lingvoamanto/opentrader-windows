@@ -30,7 +30,7 @@ using System.Reflection;
 using System.Security.Cryptography;
 using static System.Windows.Forms.AxHost;
 
-public partial class MainWindow : Window
+public partial class MainWindow : Window, IReceiver<DataFile>, IReceiver<DataSet>
 {
     public static DataSets dataSets;
     static private bool isProfiling;
@@ -168,6 +168,8 @@ Dispatcher.Invoke(() => NetworkText.Text = IsConnected ? "Connected" : "Internet
         OpenTraderPassword = Preference.Get("OpenTraderPassword");
 
         InitializeComponent();
+        DataSet.Register(this);
+        DataFile.Register(this);
 
         GetYahooCookies();
 
@@ -257,17 +259,17 @@ Dispatcher.Invoke(() => NetworkText.Text = IsConnected ? "Connected" : "Internet
         dsReadCurrent.Icon = new Image() { Source = currentImage};
         dataSetMenu.Items.Add(dsReadCurrent);
 
-            var dsOptimiseAll = new MenuItem();
-            dsOptimiseAll.Header = "Optimise all";
-            dsOptimiseAll.Click += OptimiseAll_Click;
-            dsOptimiseAll.Icon = new Image() { Source = propertiesImage };
-            dataSetMenu.Items.Add(dsOptimiseAll);
+        var dsOptimiseAll = new MenuItem();
+        dsOptimiseAll.Header = "Optimise all";
+        dsOptimiseAll.Click += OptimiseAll_Click;
+        dsOptimiseAll.Icon = new Image() { Source = propertiesImage };
+        dataSetMenu.Items.Add(dsOptimiseAll);
 
-            var candleData = new MenuItem();
-            candleData.Header = "Candle data";
-            candleData.Click += CandleDataButton_Click;
-            candleData.Icon = new Image() { Source = candleImage };
-            dataSetMenu.Items.Add(candleData);
+        var candleData = new MenuItem();
+        candleData.Header = "Candle data";
+        candleData.Click += CandleDataButton_Click;
+        candleData.Icon = new Image() { Source = candleImage };
+        dataSetMenu.Items.Add(candleData);
 
         var dsReadHistorical = new MenuItem();
         dsReadHistorical.Header = "Read historical";
@@ -310,6 +312,11 @@ Dispatcher.Invoke(() => NetworkText.Text = IsConnected ? "Connected" : "Internet
         dfReadRange.Click += DataFileReadRange_Click;
         dfReadRange.Icon = new Image() { Source = propertiesImage };
         dataFileMenu.Items.Add(dfReadRange);
+
+        var dfRemove = new MenuItem();
+        dfRemove.Header = "Remove";
+        dfRemove.Click += DataFileRemove_Click;
+        dataFileMenu.Items.Add(dfRemove);
 
         if (sender is TreeView treeView)
         {
@@ -440,7 +447,23 @@ Dispatcher.Invoke(() => NetworkText.Text = IsConnected ? "Connected" : "Internet
         }
     }
 
+    void DataFileRemove_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuItem { Parent: ContextMenu { PlacementTarget: TreeViewItem { Tag: DataFile df } treeItem } })
+            return;
 
+        var answer = MessageBox.Show(this, $"Remove the data file {df.Title}?",
+                                     "Remove data file", MessageBoxButton.YesNo, MessageBoxImage.Question);
+        if (answer != MessageBoxResult.Yes)
+            return;
+
+        df.Remove();
+        df.DataSet?.DataFiles.Remove(df);
+        if (treeItem.Parent is TreeViewItem parent)
+            parent.Items.Remove(treeItem);
+        if (dataFile == df)
+            dataFile = null;
+    }
 
     void DataFileEditData_Click(object sender, RoutedEventArgs e)
     {
@@ -1300,7 +1323,7 @@ Dispatcher.Invoke(() => NetworkText.Text = IsConnected ? "Connected" : "Internet
         {
             if (item.Guid == Guid.Empty)
             {
-                item.Guid = Guid.NewGuid();
+                // Leave the guid empty: Save finds the row by id, gives it a guid and queues the update
                 item.Save();
                 continue;
             }
@@ -1406,5 +1429,152 @@ Dispatcher.Invoke(() => NetworkText.Text = IsConnected ? "Connected" : "Internet
         catch (Exception ex) { 
             DebugHelper.WriteLine(ex);
         }
+    }
+
+    static Brush ForegroundFor(DataFile df) =>
+    df.IsTrading ? Brushes.Green : df.Alert ? Brushes.Brown : df.Watching ? Brushes.Blue : Brushes.Black;
+
+    TreeViewItem CreateDataFileItem(DataFile df) => new TreeViewItem
+    {
+        Header = df.Title,
+        Foreground = ForegroundFor(df),
+        Tag = df,
+        ContextMenu = dataFileMenu
+    };
+
+    TreeViewItem? FindDataSetItem(Guid guid) =>
+        TreeView.Items.OfType<TreeViewItem>().FirstOrDefault(i => i.Tag is DataSet ds && ds.Guid == guid);
+
+    TreeViewItem? FindDataFileItem(Guid guid) =>
+        TreeView.Items.OfType<TreeViewItem>()
+            .SelectMany(s => s.Items.OfType<TreeViewItem>())
+            .FirstOrDefault(i => i.Tag is DataFile df && df.Guid == guid);
+
+    static void InsertSorted(ItemCollection items, TreeViewItem child)
+    {
+        var title = child.Header?.ToString() ?? "";
+        int index = 0;
+        while (index < items.Count &&
+               string.Compare((items[index] as TreeViewItem)?.Header?.ToString() ?? "", title,
+                              StringComparison.CurrentCultureIgnoreCase) < 0)
+            index++;
+        items.Insert(index, child);
+    }
+
+    public void ObjectSaved(object sender, RepositoryEventArgs<DataFile> args)
+    {
+        var received = args.Changed;
+        // Sync runs on the timer thread, so hand this to the UI thread
+        Dispatcher.BeginInvoke(() => ShowDataFileSaved(received));
+    }
+
+    public void ObjectRemoved(object sender, RepositoryEventArgs<DataFile> args)
+    {
+        var guid = args.Changed.Guid;
+        Dispatcher.BeginInvoke(() =>
+        {
+            var item = FindDataFileItem(guid);
+            if (item == null)
+                return;
+
+            if (item.Tag is DataFile df)
+            {
+                df.DataSet?.DataFiles.Remove(df);
+                if (dataFile == df)
+                    dataFile = null;
+            }
+            (item.Parent as TreeViewItem)?.Items.Remove(item);
+        });
+    }
+
+    void ShowDataFileSaved(DataFile received)
+    {
+        var item = FindDataFileItem(received.Guid);
+        if (item != null)
+        {
+            // Already in the tree: bring the existing object up to date, so open windows keep their reference
+            var existing = (DataFile)item.Tag;
+            if (!ReferenceEquals(existing, received))
+                existing.CopyFrom(received);
+            item.Header = existing.Title;
+            item.Foreground = ForegroundFor(existing);
+            return;
+        }
+
+        var setItem = FindDataSetItem(received.DatasetGuid);
+        if (setItem == null)
+            return; // its data set isn't in the tree yet
+
+        var ds = (DataSet)setItem.Tag;
+        if (ds.DataFiles != null)
+        {
+            var df = ds.DataFiles.FirstOrDefault(d => d.Guid == received.Guid);
+            if (df == null)
+            {
+                received.Initialise();
+                ds.DataFiles.Add(received);
+                df = received;
+            }
+            InsertSorted(setItem.Items, CreateDataFileItem(df));
+        }
+    }
+
+    TreeViewItem CreateDataSetItem(DataSet dataSet)
+    {
+        var item = new TreeViewItem
+        {
+            Header = dataSet.Name,
+            Tag = dataSet,
+            ContextMenu = dataSetMenu
+        };
+
+        if (dataSet.DataFiles != null)
+        {
+            foreach (var df in dataSet.DataFiles)
+                item.Items.Add(CreateDataFileItem(df));
+        }
+
+        return item;
+    }
+
+    public void ObjectSaved(object sender, RepositoryEventArgs<DataSet> args)
+    {
+        var received = args.Changed;
+        Dispatcher.BeginInvoke(() => ShowDataSetSaved(received));
+    }
+
+    public void ObjectRemoved(object sender, RepositoryEventArgs<DataSet> args)
+    {
+        var guid = args.Changed.Guid;
+        Dispatcher.BeginInvoke(() =>
+        {
+            var item = FindDataSetItem(guid);
+            if (item == null)
+                return;
+
+            if (item.Tag is DataSet ds)
+            {
+                DataSets.Remove(ds);
+                if (dataSet == ds)
+                    dataSet = null;
+            }
+            TreeView.Items.Remove(item);
+        });
+    }
+
+    void ShowDataSetSaved(DataSet received)
+    {
+        var item = FindDataSetItem(received.Guid);
+        if (item != null)
+        {
+            var existing = (DataSet)item.Tag;
+            if (!ReferenceEquals(existing, received))
+                existing.CopyFrom(received);
+            item.Header = existing.Name;
+            return;
+        }
+
+        DataSets.Add(received);
+        InsertSorted(TreeView.Items, CreateDataSetItem(received));
     }
 }

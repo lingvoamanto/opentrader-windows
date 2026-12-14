@@ -60,6 +60,7 @@ namespace OpenTrader.Data
 
         #region database structure
         public const string tableName = "candle_data";
+        override public string GetTableName() => tableName;
         public static string TableName { get { return tableName; } }
 
         static List<Repository.Column> tableColumns = new List<Repository.Column>() {
@@ -142,27 +143,26 @@ namespace OpenTrader.Data
             return sb.ToString();
         }
 
-        static public CandleData Deserialise(string data)
+        override public CandleData Deserialise(string data)
         {
             data = Regex.Replace(data, @"(?<=:\s*)(-?)INF\b", "$1Infinity");
             var jObject = JObject.Parse(data);
-            var candleData = new CandleData();
 
-            candleData.Guid = jObject.FetchGuid("Guid");
-            candleData.Name = jObject.FetchString("Name");
-            candleData.DataSetGuid = jObject.FetchGuid("DataSetGuid");
-            candleData.N = jObject.FetchInt("N");
-            candleData.Sum = jObject.FetchDouble("Sum");
-            candleData.SumSquared = jObject.FetchDouble("SumSquared");
-            candleData.PositiveN = jObject.FetchInt("PositiveN");
-            candleData.PositiveSum = jObject.FetchDouble("PositiveSum");
-            candleData.PositiveSumSquared = jObject.FetchDouble("PositiveSumSquared");
-            candleData.NegativeN = jObject.FetchInt("NegativeN");
-            candleData.NegativeSum = jObject.FetchDouble("NegativeSum");
-            candleData.NegativeSumSquared = jObject.FetchDouble("NegativeSumSquared");
-            candleData.MarketType = (MarketType)jObject.FetchInt("MarketType");
+            Guid = jObject.FetchGuid("Guid");
+            Name = jObject.FetchString("Name");
+            DataSetGuid = jObject.FetchGuid("DataSetGuid");
+            N = jObject.FetchInt("N");
+            Sum = jObject.FetchDouble("Sum");
+            SumSquared = jObject.FetchDouble("SumSquared");
+            PositiveN = jObject.FetchInt("PositiveN");
+            PositiveSum = jObject.FetchDouble("PositiveSum");
+            PositiveSumSquared = jObject.FetchDouble("PositiveSumSquared");
+            NegativeN = jObject.FetchInt("NegativeN");
+            NegativeSum = jObject.FetchDouble("NegativeSum");
+            NegativeSumSquared = jObject.FetchDouble("NegativeSumSquared");
+            MarketType = (MarketType)jObject.FetchInt("MarketType");
 
-            return candleData;
+            return this;
         }
 
 
