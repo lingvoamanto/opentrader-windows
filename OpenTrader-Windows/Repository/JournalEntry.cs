@@ -11,6 +11,7 @@ using Accord.Audio;
 using Newtonsoft.Json;
 using System.IO;
 using System.Windows.Navigation;
+using Newtonsoft.Json.Linq;
 
 namespace OpenTrader.Data
 {
@@ -34,7 +35,7 @@ namespace OpenTrader.Data
 #endregion data contract
 
 #region database structure
-        static string tableName = "journal_entries";
+        public const string tableName = "journal_entries";
         public static string TableName { get { return tableName; } }
 
         static List<Repository.Column> tableColumns = new List<Repository.Column>() {
@@ -81,46 +82,16 @@ namespace OpenTrader.Data
 
         static public JournalEntry Deserialise(string data)
         {
-            var sr = new StringReader(data);
-            var reader = new JsonTextReader(sr);
+            var jObject = JObject.Parse(data);
             var journalEntry = new JournalEntry();
-            object? propertyName = "";
 
-            while (reader.Read())
-            {
-                switch (reader.TokenType)
-                {
-                    case JsonToken.PropertyName:
-                        propertyName = reader.Value;
-                        break;
-                    case JsonToken.String:
-                        if (reader.Value != null && propertyName != null)
-                        {
-                            long seconds;
-                            switch (propertyName)
-                            {
-                                case "Guid":
-                                    journalEntry.Guid = new Guid((string)reader.Value);
-                                    break;
-                                case "YahooCode":
-                                    journalEntry.YahooCode = (string)reader.Value;
-                                    break;
-                                case "Notes":
-                                    journalEntry.notes = (string)reader.Value;
-                                    break;
-                                case "Date":
-                                    seconds = (long)reader.Value;
-                                    journalEntry.Date = DateTime.UnixEpoch.AddSeconds(seconds);
-                                    break;
-                            }
-                        }
-                        break;
-                }
-            }
+            journalEntry.Guid = jObject.FetchGuid("Guid");
+            journalEntry.YahooCode = jObject.FetchString("YahooCode");
+            journalEntry.Notes = jObject.FetchString("Notes");
+            journalEntry.Date = jObject.FetchUnixTime("Date");
 
             return journalEntry;
         }
-
 
         public static void CreateTable() => Repository.CreateTable(tableName, tableColumns);
         public void Initialise() { }

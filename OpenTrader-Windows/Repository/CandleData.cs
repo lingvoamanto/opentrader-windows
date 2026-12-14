@@ -16,6 +16,8 @@ using System.Text;
 using System.Linq;
 using Accord.Audio;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+using System.Text.RegularExpressions;
 
 namespace OpenTrader.Data
 {
@@ -57,7 +59,7 @@ namespace OpenTrader.Data
         #endregion data contract
 
         #region database structure
-        static string tableName = "candle_data";
+        public const string tableName = "candle_data";
         public static string TableName { get { return tableName; } }
 
         static List<Repository.Column> tableColumns = new List<Repository.Column>() {
@@ -142,68 +144,23 @@ namespace OpenTrader.Data
 
         static public CandleData Deserialise(string data)
         {
-            var sr = new StringReader(data);
-            var reader = new JsonTextReader(sr);
+            data = Regex.Replace(data, @"(?<=:\s*)(-?)INF\b", "$1Infinity");
+            var jObject = JObject.Parse(data);
             var candleData = new CandleData();
-            object? propertyName = "";
 
-            while (reader.Read())
-            {
-                switch (reader.TokenType)
-                {
-                    case JsonToken.PropertyName:
-                        propertyName = reader.Value;
-                        break;
-                    case JsonToken.String:
-                        if (reader.Value != null && propertyName != null)
-                        {
-                            long seconds;
-                            switch (propertyName)
-                            {
-                                case "Guid": 
-                                    candleData.Guid = new Guid((string)reader.Value);
-                                    break;
-                                case "Name":
-                                    candleData.Name = (string)reader.Value;
-                                    break;
-                                case "DataSetGuid": 
-                                    candleData.DataSetGuid = new Guid((string)reader.Value); 
-                                    break;
-                                case "N": 
-                                    candleData.N = (int)reader.Value;
-                                    break;
-                                case "Sum": 
-                                    candleData.Sum = (double)reader.Value; 
-                                    break;
-                                case "SumSquared": 
-                                    candleData.SumSquared = (double)reader.Value; 
-                                    break;
-                                case "PositiveN":
-                                    candleData.PositiveN = (int)reader.Value;
-                                    break; 
-                                case "PositiveSum":
-                                    candleData.PositiveSum = (double)reader.Value;
-                                    break;
-                                case "PositiveSumSquared":
-                                    candleData.PositiveSumSquared = (double)reader.Value;
-                                    break;
-                                case "NegativeN":
-                                    candleData.NegativeN = (int)reader.Value;
-                                    break;
-                                case "NegativeSum":
-                                    candleData.NegativeSum = (double)reader.Value;
-                                    break;
-                                case "NegativeSumSquared":
-                                    candleData.NegativeSumSquared = (double)reader.Value;
-                                    break;
-                                case "MarketType": 
-                                    candleData.MarketType = (MarketType)(int)reader.Value;
-                                    break;
-                            }
-                        }
-                        break;
-                }
-            }
+            candleData.Guid = jObject.FetchGuid("Guid");
+            candleData.Name = jObject.FetchString("Name");
+            candleData.DataSetGuid = jObject.FetchGuid("DataSetGuid");
+            candleData.N = jObject.FetchInt("N");
+            candleData.Sum = jObject.FetchDouble("Sum");
+            candleData.SumSquared = jObject.FetchDouble("SumSquared");
+            candleData.PositiveN = jObject.FetchInt("PositiveN");
+            candleData.PositiveSum = jObject.FetchDouble("PositiveSum");
+            candleData.PositiveSumSquared = jObject.FetchDouble("PositiveSumSquared");
+            candleData.NegativeN = jObject.FetchInt("NegativeN");
+            candleData.NegativeSum = jObject.FetchDouble("NegativeSum");
+            candleData.NegativeSumSquared = jObject.FetchDouble("NegativeSumSquared");
+            candleData.MarketType = (MarketType)jObject.FetchInt("MarketType");
 
             return candleData;
         }

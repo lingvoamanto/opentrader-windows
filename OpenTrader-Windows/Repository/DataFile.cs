@@ -21,6 +21,7 @@ using Newtonsoft.Json;
 using static OpenTrader.Sharesies;
 using System.Data;
 using System.ComponentModel;
+using Newtonsoft.Json.Linq;
 
 namespace OpenTrader.Data
 {
@@ -28,7 +29,7 @@ namespace OpenTrader.Data
     {
 
         #region properties
-        public static string tableName = "datafiles";
+        public const string tableName = "datafiles";
         public static string TableName { get { return tableName; } }
 
         static List<Repository.Column> tableColumns = new List<Repository.Column>() {
@@ -45,10 +46,7 @@ namespace OpenTrader.Data
             new Repository.Column( "WatchAmount", "watch_amount", "double", "" ),
             new Repository.Column( "HasReadHistorical", "has_read_historical", "bool", "" ),
             new Repository.Column( "LastUpdated", "last_updated", "UnixTime", "" ),
-            // new Repository.Column( "DatasetId", "dataset_id", "int", "" ),
-#if __WINDOWS__
             new Repository.Column( "Image", "image", "byte[]", "" )
-#endif
         };
 
         public static List<Repository.Column> TableColumns { get { return tableColumns; } }
@@ -143,72 +141,23 @@ namespace OpenTrader.Data
 
         static public DataFile Deserialise(string data)
         {
-            var sr = new StringReader(data);
-            var reader = new JsonTextReader(sr);
+            var jObject = JObject.Parse(data);
             var dataFile = new DataFile();
-            object? propertyName = "";
 
-            while (reader.Read())
-            {
-                switch (reader.TokenType)
-                {
-                    case JsonToken.PropertyName:
-                        propertyName = reader.Value;
-                        break;
-                    case JsonToken.String:
-                        if (reader.Value != null && propertyName != null)
-                        {
-                            long seconds;
-                            switch (propertyName)
-                            {
-                                case "Guid":
-                                    dataFile.Guid = new Guid((string)reader.Value);
-                                    break;
-                                case "Name":
-                                    dataFile.Name = (string)reader.Value;
-                                    break;
-                                case "Description":
-                                    dataFile.Description = (string)reader.Value;
-                                    break;
-                                case "YahooCode":
-                                    dataFile.YahooCode = (string)reader.Value;
-                                    break;
-                                case "YahooStart":
-                                    seconds = (long)reader.Value;
-                                    dataFile.YahooStart = DateTime.UnixEpoch.AddSeconds(seconds);
-                                    break;
-                                case "Watching":
-                                    dataFile.Watching = (bool)reader.Value;
-                                    break;
-                                case "TradingPrompt":
-                                    dataFile.TradingPrompt = (string)reader.Value;
-                                    break;
-                                case "TradingNotes":
-                                    dataFile.TradingNotes = (string)reader.Value;
-                                    break;
-                                case "ZeroVolume":
-                                    dataFile.ZeroVolume = (bool)reader.Value;
-                                    break;
-                                case "WatchAmount":
-                                    dataFile.WatchAmount = (double)reader.Value;
-                                    break;
-                                case "HasReadHistorical":
-                                    dataFile.HasReadHistorical = (bool)reader.Value;
-                                    break;
-                                case "DatasetGuid":
-                                    dataFile.DatasetGuid = new Guid((string)reader.Value);
-                                    break;
-                                case "Image":
-                                    dataFile.Image = Convert.FromBase64String((string)reader.Value);
-                                    break;
-                                case "LastUpdated":
-                                    dataFile.LastUpdated = DateTime.UnixEpoch.AddSeconds((double)reader.Value);
-                                    break;
-                            }
-                        }
-                        break;
-                }
-            }
+            dataFile.Guid = jObject.FetchGuid("Guid");
+            dataFile.Name = jObject.FetchString("Name");
+            dataFile.Description = jObject.FetchString("Description");
+            dataFile.YahooCode = jObject.FetchString("YahooCode");
+            dataFile.YahooStart = jObject.FetchUnixTime("YahooStart");
+            dataFile.Watching = jObject.FetchBool("Watching");
+            dataFile.TradingPrompt = jObject.FetchString("TradingPrompt");
+            dataFile.TradingNotes = jObject.FetchString("TradingNotes");
+            dataFile.ZeroVolume = jObject.FetchBool("ZeroVolume");
+            dataFile.WatchAmount = jObject.FetchDouble("WatchAmount");
+            dataFile.HasReadHistorical = jObject.FetchBool("HasReadHistorical");
+            dataFile.DatasetGuid = jObject.FetchGuid("DatasetGuid");
+            dataFile.Image = jObject.FetchBytes("Image");
+            dataFile.LastUpdated = jObject.FetchUnixTime("LastUpdated");
 
             return dataFile;
         }
@@ -241,7 +190,7 @@ namespace OpenTrader.Data
                 {
                     string json = o.Serialise();
                     DebugHelper.WriteLine(json);
-                    Transaction.Add("update", tableName, o.Id, json);
+                    Transaction.Add("update", tableName, o.Id, o.Guid, json);
                 }
             }
             else
@@ -268,7 +217,7 @@ namespace OpenTrader.Data
                 if (o.ShouldSync() && !syncing)
                 {
                     string json = o.Serialise();
-                    Transaction.Add("insert", tableName, o.Id, json);
+                    Transaction.Add("insert", tableName, o.Id, o.Guid, json);
                 }
             }
             return inserted;
@@ -567,11 +516,12 @@ namespace OpenTrader.Data
             command.Dispose();
         }
 
+
         public static List<DataFile> GetAll()
         {
             var dataFiles = new List<DataFile>();
             var dbCommand = Repository.Connection.CreateCommand();
-            dbCommand.CommandText = "SELECT id, path, name, description, yahoo_code, yahoo_start, watching, trading_prompt, trading_notes, watch_amount, has_read_historical, image, dataset_guid, last_updated FROM 'datafiles'";
+            dbCommand.CommandText = "SELECT id, path, name, description, yahoo_code, yahoo_start, watching, trading_prompt, trading_notes, watch_amount, has_read_historical, image, dataset_guid, last_updated, guid, zero_volume FROM 'datafiles'";
             var dbReader = dbCommand.ExecuteReader();
 
             while (dbReader.Read())
@@ -596,10 +546,14 @@ namespace OpenTrader.Data
                     }
 
                     Guid datasetGuid = dbReader.IsDBNull(12) ? Guid.Empty : new Guid(dbReader.GetString(12));
+                    Guid guid = Guid.Empty;
+                    if (!dbReader.IsDBNull(14))
+                        Guid.TryParse(dbReader.GetString(14), out guid);
 
                     var dataFile = new DataFile()
                     {
                         Id = id,
+                        Guid = guid,
                         Name = name,
                         Path = dbReader.IsDBNull(1) ? "" : dbReader.GetString(1),
                         Description = dbReader.IsDBNull(3) ? "" : dbReader.GetString(3),
@@ -608,13 +562,14 @@ namespace OpenTrader.Data
                         Watching = dbReader.IsDBNull(6) ? false : dbReader.GetInt32(6) == 1,
                         TradingPrompt = dbReader.IsDBNull(7) ? "" : dbReader.GetString(7),
                         TradingNotes = dbReader.IsDBNull(8) ? "" : dbReader.GetString(8),
+                        ZeroVolume = dbReader.IsDBNull(15) ? false : dbReader.GetInt32(15) != 0,
                         // DatasetId = dbReader.IsDBNull(9) ? 0 : dbReader.GetInt32(9),
                         WatchAmount = dbReader.IsDBNull(9) ? 0 : dbReader.GetDouble(9),
                         HasReadHistorical = dbReader.IsDBNull(10) ? false : dbReader.GetInt32(10) != 0,
                         Image = bytes,
-                        
+
                         DatasetGuid = datasetGuid,
-                        LastUpdated = dbReader.IsDBNull(13) ? new DateTime(1900,1,1) : DateTime.UnixEpoch.AddSeconds(dbReader.GetDouble(13)),
+                        LastUpdated = dbReader.IsDBNull(13) ? new DateTime(1900, 1, 1) : DateTime.UnixEpoch.AddSeconds(dbReader.GetDouble(13)),
                     };
                     double quantity = Trade.GetCurrentQuantity(dataFile.YahooCode);
                     bool isTrading = quantity > Sharesies.epsilon;
@@ -639,39 +594,9 @@ namespace OpenTrader.Data
             DataFiles dataFiles = new DataFiles();
             dataFiles.dataset = dataSet;
 
-            /*
-            DirectoryInfo datasetDirectoryInfo = string.IsNullOrEmpty(dataSet.Path) ? null : new DirectoryInfo(dataSet.Path);
-            FileInfo[] rgFiles = datasetDirectoryInfo.GetFiles("*.txt", new EnumerationOptions());
-            foreach (FileInfo fi in rgFiles)
-            {
-                // Set up the pathname and filename for this thing
-                DataFile datafile = DataFile.GetPath(fi.FullName);
-                if (datafile == null)
-                {
-                    datafile = new DataFile(dataFiles, fi.FullName, fi.Name.Substring(0, fi.Name.Length - fi.Extension.Length));
-                    datafile.DatasetId = dataSet.Id;
-                    datafile.Replace();
-                }
-                else
-                {
-                    datafile.datafiles = dataFiles;
-                    datafile.DatasetId = dataSet.Id; // Don't need this anymore
-                    // datafile.Replace();
-                    // ReaderCode.Get(datafile);
-                    // dataFile.ReaderCodes.ReaderCodeChangedEvent += ReaderCodeChanged_EventHandler;
-                }
-                
-                datafile.ReadImageFromFile();
-                datafile.IsTrading = Trade.GetCurrentQuantity(datafile.YahooCode) > Sharesies.epsilon;
-                // datafile.Replace();
-                // Add the file in
-                dataFiles.Add(datafile);
-            }
-            */
-
             var dbCommand = Repository.Connection.CreateCommand();
-            dbCommand.CommandText = "SELECT id, path, name, description, yahoo_code, yahoo_start, watching, trading_prompt, trading_notes, watch_amount, has_read_historical, image, dataset_guid, last_updated FROM 'datafiles' WHERE dataset_guid='" + dataSet.Guid.ToString() + "'";
-            
+            dbCommand.CommandText = "SELECT id, name, description, yahoo_code, yahoo_start, watching, trading_prompt, trading_notes, watch_amount, has_read_historical, image, dataset_guid, last_updated, guid, zero_volume FROM 'datafiles' WHERE dataset_guid='" + dataSet.Guid.ToString() + "'";
+
             var dbReader = dbCommand.ExecuteReader();
 
             while (dbReader.Read())
@@ -681,14 +606,14 @@ namespace OpenTrader.Data
                     int id = dbReader.GetInt32(0);
                     if (dataFiles.Find(df => df.Id == id) == null)
                     {
-                        long ticks = dbReader.IsDBNull(5) ? DateTime.MinValue.Ticks : dbReader.GetInt64(5);
-                        string name = name = dbReader.IsDBNull(2) ? "" : dbReader.GetString(2);
+                        long ticks = dbReader.IsDBNull(4) ? DateTime.MinValue.Ticks : dbReader.GetInt64(4);
+                        string name = dbReader.IsDBNull(1) ? "" : dbReader.GetString(1);
                         byte[]? bytes = null;
-                        if (!dbReader.IsDBNull(11))
+                        if (!dbReader.IsDBNull(10))
                         {
                             using (var ms = new MemoryStream())
                             {
-                                using (var stream = dbReader.GetStream(11))
+                                using (var stream = dbReader.GetStream(10))
                                 {
                                     stream.CopyTo(ms);
                                 }
@@ -696,22 +621,28 @@ namespace OpenTrader.Data
                             }
                         }
 
+                        Guid guid = Guid.Empty;
+                        if (!dbReader.IsDBNull(13))
+                            Guid.TryParse(dbReader.GetString(13), out guid);
+
                         DataFile dataFile = new DataFile()
                         {
                             Id = id,
+                            Guid = guid,
                             Name = name,
                             Path = dbReader.IsDBNull(1) ? "" : dbReader.GetString(1),
-                            Description = dbReader.IsDBNull(3) ? "" : dbReader.GetString(3),
-                            YahooCode = dbReader.IsDBNull(4) ? "" : dbReader.GetString(4),
+                            Description = dbReader.IsDBNull(2) ? "" : dbReader.GetString(2),
+                            YahooCode = dbReader.IsDBNull(3) ? "" : dbReader.GetString(3),
                             YahooStart = new DateTime(ticks),
-                            Watching = dbReader.IsDBNull(6) ? false : dbReader.GetInt32(6) == 1,
-                            TradingPrompt = dbReader.IsDBNull(7) ? "" : dbReader.GetString(7),
-                            TradingNotes = dbReader.IsDBNull(8) ? "" : dbReader.GetString(8),
-                            WatchAmount = dbReader.IsDBNull(9) ? 0 : dbReader.GetDouble(9),
-                            HasReadHistorical = dbReader.IsDBNull(10) ? false : dbReader.GetInt32(10) != 0,
+                            Watching = dbReader.IsDBNull(5) ? false : dbReader.GetInt32(5) == 1,
+                            TradingPrompt = dbReader.IsDBNull(6) ? "" : dbReader.GetString(6),
+                            TradingNotes = dbReader.IsDBNull(7) ? "" : dbReader.GetString(7),
+                            ZeroVolume = dbReader.IsDBNull(14) ? false : dbReader.GetInt32(14) != 0,
+                            WatchAmount = dbReader.IsDBNull(8) ? 0 : dbReader.GetDouble(8),
+                            HasReadHistorical = dbReader.IsDBNull(9) ? false : dbReader.GetInt32(9) != 0,
                             Image = bytes,
-                            DatasetGuid = dbReader.IsDBNull(12) ? Guid.Empty : new Guid(dbReader.GetString(12)),
-                            LastUpdated = dbReader.IsDBNull(13) ? DateTime.UnixEpoch : DateTime.UnixEpoch.AddSeconds(dbReader.GetDouble(13)),
+                            DatasetGuid = dbReader.IsDBNull(11) ? Guid.Empty : new Guid(dbReader.GetString(11)),
+                            LastUpdated = dbReader.IsDBNull(12) ? DateTime.UnixEpoch : DateTime.UnixEpoch.AddSeconds(dbReader.GetDouble(12)),
                         };
                         dataFile.Initialise();
                         double quantity = Trade.GetCurrentQuantity(dataFile.YahooCode);
@@ -721,7 +652,7 @@ namespace OpenTrader.Data
                         dataFiles.Add(dataFile);
                     }
                 }
-                catch(Exception e)
+                catch (Exception e)
                 {
                     DebugHelper.WriteLine(e);
                 }

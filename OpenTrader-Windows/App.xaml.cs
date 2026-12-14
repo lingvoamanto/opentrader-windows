@@ -1,4 +1,5 @@
-﻿using System;
+﻿using OpenTrader.Data;
+using System;
 using System.Collections.Generic;
 using System.Configuration;
 using System.Data;
@@ -6,12 +7,25 @@ using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 
-namespace OpenTrader
+namespace OpenTrader;
+
+/// <summary>
+/// Interaction logic for App.xaml
+/// </summary>
+public partial class App : Application
 {
-    /// <summary>
-    /// Interaction logic for App.xaml
-    /// </summary>
-    public partial class App : Application
+    public App()
     {
+        Transaction.CreateTable();
+        Preference.CreateTable();
+        Data.DataSet.CreateTable();
+        DataFile.CreateTable();
+        Trade.CreateTable();
+        CandleData.CreateTable();
+        ScriptFile.CreateTable();
+        JournalEntry.CreateTable();
+        TrendLine.CreateTable();
+        Dividend.CreateTable();
+        Data.Annotation.CreateTable();
     }
 }

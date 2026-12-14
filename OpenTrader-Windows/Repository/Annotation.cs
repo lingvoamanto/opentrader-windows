@@ -15,6 +15,7 @@ using System.Text;
 using Accord.Audio;
 using Newtonsoft.Json;
 using System.Windows.Documents;
+using Newtonsoft.Json.Linq;
 
 namespace OpenTrader.Data
 {
@@ -37,7 +38,7 @@ namespace OpenTrader.Data
 #endregion data contract
 
 #region database structure
-        static string tableName = "annotations";
+        public const string tableName = "annotations";
         public static string TableName { get { return tableName; } }
 
         static List<Repository.Column> tableColumns = new List<Repository.Column>() {
@@ -90,45 +91,14 @@ namespace OpenTrader.Data
 
         static public Annotation Deserialise(string data)
         {
-            var sr = new StringReader(data);
-            var reader = new JsonTextReader(sr);
+            var jObject = JObject.Parse(data);
             var annotation = new Annotation();
-            object? propertyName = "";
 
-            while (reader.Read())
-            {
-                switch (reader.TokenType)
-                {
-                    case JsonToken.PropertyName:
-                        propertyName = reader.Value;
-                        break;
-                    case JsonToken.String:
-                        if (reader.Value != null && propertyName != null)
-                        {
-                            long seconds;
-                            switch (propertyName)
-                            {
-                                case "Guid":
-                                    annotation.Guid = new Guid((string)reader.Value);
-                                    break;
-                                case "YahooCode":
-                                    annotation.YahooCode = (string)reader.Value;
-                                    break;
-                                case "Text":
-                                    annotation.text = (string)reader.Value;
-                                    break;
-                                case "Date":
-                                    seconds = (long)reader.Value;
-                                    annotation.Date = DateTime.UnixEpoch.AddSeconds(seconds);
-                                    break;
-                                case "Price":
-                                    annotation.Price = (double)reader.Value;
-                                    break;
-                            }
-                        }
-                        break;
-                }
-            }
+            annotation.Guid = jObject.FetchGuid("Guid");
+            annotation.YahooCode = jObject.FetchString("YahooCode");
+            annotation.Text = jObject.FetchString("Text");
+            annotation.Date = jObject.FetchUnixTime("Date");
+            annotation.Price = jObject.FetchDouble("Price");
 
             return annotation;
         }
