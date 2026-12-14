@@ -198,7 +198,10 @@ public class Transaction : IRepository<Transaction>
         foreach (Transaction transaction in transactions)
         {
             if (transaction.Guid == Guid.Empty)
+            {
+                lastTimeStamp.Value = transaction.TimeStamp.ToString("yyyy-MM-dd HH:mm:ss.fff");
                 continue;   // never process a record the cloud coudn't identify
+            }
 
             try
             {

@@ -234,6 +234,7 @@ namespace OpenTrader
                 TimeStamp = DateTime.Parse((string)x.Element("timestamp")),
                 FileName = (string)x.Element("tableName"),
                 Machine = (string)x.Element("machine"),
+                Guid = Guid.TryParse((string)x.Element("guid"), out var guid) ? guid : Guid.Empty,
                 Method = (string)x.Element("method"),
                 Data = (string)x.Element("data"),
             });
