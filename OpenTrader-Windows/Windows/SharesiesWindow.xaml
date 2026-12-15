@@ -8,6 +8,12 @@
         mc:Ignorable="d"
         Title="Sharesies" Height="450" Width="800">
     <DockPanel>
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="4">
+            <Button Name="ImportButton" Content="Import stocks..." Padding="10,2" IsEnabled="False" Click="ImportButton_Click" />
+            <Button Name="CleanupButton" Content="Remove non-stocks..." Padding="10,2" Margin="6,0,0,0" IsEnabled="False" Click="CleanupButton_Click" />
+            <Button Name="CancelButton" Content="Cancel" Padding="10,2" Margin="6,0,0,0" Visibility="Collapsed" Click="CancelButton_Click" />
+            <TextBlock Name="StatusText" Margin="10,0,0,0" VerticalAlignment="Center" />
+        </StackPanel>
         <wv2:WebView2 Name="WebView" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Grid.Row="0" Grid.Column="2" Margin="0,0,0,0" />
     </DockPanel>
 </Window>

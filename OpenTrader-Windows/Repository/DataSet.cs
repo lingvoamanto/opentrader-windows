@@ -259,7 +259,7 @@ public partial class DataSet : CloudObject<DataSet>, ICloudRepository<DataSet>
 
         // Now we need to pick up all the txt files in the directory that belong to this dataset
         DataFiles = DataFile.GetAll(this);
-        DataFiles.dataset = this;
+        DataFiles.DataSet = this;
 
         // Look through the DataSet's directory for any files, ignoring hidden and system files
 

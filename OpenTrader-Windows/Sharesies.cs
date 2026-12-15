@@ -512,6 +512,7 @@ namespace OpenTrader
             public string Description { get; set; }
             public string Name { get; set; }
             public string Exchange { get; set; }
+            public string InstrumentType { get; set; }
         }
 
         public async Task<List<Instrument>> InstrumentList()
@@ -567,6 +568,10 @@ namespace OpenTrader
 
                 foreach (var _instrument in _instruments)
                 {
+                    var sampleSymbol = (string)_instrument["symbol"];
+                    if (sampleSymbol == "TWH" || sampleSymbol == "SKT")
+                        DebugHelper.WriteLine(_instrument.ToString());
+
                     Instrument instrument = new Instrument();
                     foreach (var pair in (JObject)_instrument)
                     {
@@ -585,6 +590,9 @@ namespace OpenTrader
                                 break;
                             case "exchange":
                                 instrument.Exchange = (string)value;
+                                break;
+                            case "instrumentType":
+                                instrument.InstrumentType = (string)value;
                                 break;
                         }
                     }

@@ -27,7 +27,11 @@ namespace OpenTrader.Data
 
         public bool ShouldSync() => true;
 
-
+        public void Remove(bool syncing=false)
+        {
+            Repository.Remove(this, this.GetTableName(), syncing);
+            NotifyRemove(null, syncing);
+        }
 
         internal bool Save(string tableName, List<Repository.Column> tableColumns, bool syncing = false)
         {

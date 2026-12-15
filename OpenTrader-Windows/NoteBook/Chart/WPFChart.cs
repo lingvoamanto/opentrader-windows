@@ -56,7 +56,16 @@ namespace OpenTrader
 
         virtual public int LastBar
         {
-            get { return (int)Math.Min(FirstBar + BarsInPage, TraderScript.Bars.Count) - 1; }
+            get
+            {
+                // TraderScript or its Bars is null until the script has run on a data file,
+                // and the mouse can move over the chart before then
+                var bars = TraderScript?.Bars;
+                if (bars == null)
+                    return -1;
+
+                return (int)Math.Min(FirstBar + BarsInPage, bars.Count) - 1;
+            }
         }
 
         public double BarToX(int bar)

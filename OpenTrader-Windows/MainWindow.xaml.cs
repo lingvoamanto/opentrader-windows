@@ -446,20 +446,16 @@ Dispatcher.Invoke(() => NetworkText.Text = IsConnected ? "Connected" : "Internet
 
     void DataFileRemove_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is not MenuItem { Parent: ContextMenu { PlacementTarget: TreeViewItem { Tag: DataFile df } treeItem } })
+        if (sender is not MenuItem { Parent: ContextMenu { PlacementTarget: TreeViewItem { Tag: DataFile df } } })
             return;
 
         var answer = MessageBox.Show(this, $"Remove the data file {df.Title}?",
                                      "Remove data file", MessageBoxButton.YesNo, MessageBoxImage.Question);
+
         if (answer != MessageBoxResult.Yes)
             return;
 
-        df.Remove();
-        df.DataSet?.DataFiles.Remove(df);
-        if (treeItem.Parent is TreeViewItem parent)
-            parent.Items.Remove(treeItem);
-        if (dataFile == df)
-            dataFile = null;
+        df.Remove();   
     }
 
     void DataFileEditData_Click(object sender, RoutedEventArgs e)
@@ -1393,10 +1389,23 @@ Dispatcher.Invoke(() => NetworkText.Text = IsConnected ? "Connected" : "Internet
     public static async Task GetYahooCookies()
     {
         var browser = new Microsoft.Web.WebView2.WinForms.WebView2();
-        // browser.Source = new System.Uri("https://finance.yahoo.com/QUOTE/AAPL");
         await browser.EnsureCoreWebView2Async();
-        browser.NavigateToString("https://finance.yahoo.com/QUOTE/AAPL");
-        var cookies = await browser.CoreWebView2.CookieManager.GetCookiesAsync("https://yahoo.com");
+
+        // Wait only for the page's HTML to load, not images, ads and trackers
+        var loaded = new TaskCompletionSource<bool>();
+        EventHandler<Microsoft.Web.WebView2.Core.CoreWebView2DOMContentLoadedEventArgs> onLoaded = (s, e) =>
+        {
+            if (browser.CoreWebView2.Source.Contains("yahoo.com"))
+                loaded.TrySetResult(true);
+        };
+        browser.CoreWebView2.DOMContentLoaded += onLoaded;
+        browser.CoreWebView2.Navigate("https://finance.yahoo.com/quote/AAPL");
+
+        // Give up waiting after 30 seconds and read whatever cookies exist
+        await Task.WhenAny(loaded.Task, Task.Delay(30000));
+        browser.CoreWebView2.DOMContentLoaded -= onLoaded;
+
+        var cookies = await browser.CoreWebView2.CookieManager.GetCookiesAsync("https://finance.yahoo.com");
         YahooReader.Cookies.Clear();
         foreach (var cookie in cookies)
         {
@@ -1410,6 +1419,8 @@ Dispatcher.Invoke(() => NetworkText.Text = IsConnected ? "Connected" : "Internet
             };
             YahooReader.Cookies.Add(yahooCookie);
         }
+
+        browser.Dispose();
     }
 
     private async void SyncUp_Click(object sender, RoutedEventArgs e)
@@ -1495,6 +1506,22 @@ Dispatcher.Invoke(() => NetworkText.Text = IsConnected ? "Connected" : "Internet
                 existing.CopyFrom(received);
             item.Header = existing.Title;
             item.Foreground = ForegroundFor(existing);
+
+            // Moved to another data set?
+            var oldSetItem = item.Parent as TreeViewItem;
+            if (oldSetItem?.Tag is DataSet oldDs && oldDs.Guid != existing.DatasetGuid)
+            {
+                oldSetItem.Items.Remove(item);
+                oldDs.DataFiles.Remove(existing);
+
+                var newSetItem = FindDataSetItem(existing.DatasetGuid);
+                if (newSetItem?.Tag is DataSet newDs && newDs.DataFiles != null)
+                {
+                    if (!newDs.DataFiles.Any(d => d.Guid == existing.Guid))
+                        newDs.DataFiles.Add(existing);
+                    InsertSorted(newSetItem.Items, item);
+                }
+            }
             return;
         }
 

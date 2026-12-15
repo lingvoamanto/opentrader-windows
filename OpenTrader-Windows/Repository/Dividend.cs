@@ -11,12 +11,8 @@ using static OpenTrader.Sharesies;
 using System.Diagnostics;
 using Accord.Audio;
 using Newtonsoft.Json;
-#if __MACOS__
-using Mono.Data.Sqlite;
-#endif
-#if __WINDOWS__
+using System.Globalization;
 using System.Data.SQLite;
-#endif
 
 namespace OpenTrader.Data
 {
@@ -354,84 +350,110 @@ namespace OpenTrader.Data
 
         public static void UpdateFromNZX()
         {
-            HtmlAgilityPack.HtmlDocument htmlDoc = new HtmlAgilityPack.HtmlDocument();
-            htmlDoc.OptionOutputAsXml = true;
-
-            string s = "";
-
+            string s;
             using (var client = new System.Net.WebClient())
+            using (var data = client.OpenRead("https://www.nzx.com/markets/NZSX/dividends"))
+            using (var reader = new StreamReader(data))
             {
-                using (var data = client.OpenRead("https://www.nzx.com/markets/NZSX/dividends"))
-                {
-                    using StreamReader reader = new StreamReader(data);
-                    s = reader.ReadToEnd();
-                }
+                s = reader.ReadToEnd();
             }
 
+            // The page's data is a JSON block in a script tag
+            var htmlDoc = new HtmlAgilityPack.HtmlDocument();
+            htmlDoc.LoadHtml(s);
+            var script = htmlDoc.DocumentNode.SelectSingleNode("//script[@id='__NEXT_DATA__']");
+            if (script == null)
+                throw new InvalidOperationException("NZX dividends page has no __NEXT_DATA__ block.");
 
-            Match jsonMatch = null;
-            try
+            JObject jObject = JObject.Parse(script.InnerText);
+            var queries = jObject["props"]?["pageProps"]?["dehydratedState"]?["queries"] as JArray;
+            if (queries == null)
+                throw new InvalidOperationException("NZX dividends page has no dehydratedState queries.");
+
+            JToken FindQuery(string name) =>
+                queries.FirstOrDefault(q => (string)q["queryKey"]?[0] == name)?["state"]?["data"];
+
+            var marketDividends = FindQuery("marketDividends")?["data"] as JArray;
+            var marketInstruments = FindQuery("activeInstrumentsByMarket") as JArray;
+            if (marketDividends == null || marketInstruments == null)
+                throw new InvalidOperationException("NZX dividends page layout has changed: dividends or instruments not found.");
+
+            var codeByIsin = new Dictionary<string, string>();
+            foreach (var marketInstrument in marketInstruments)
             {
-                Regex jsonRegex = new Regex(".*?<script id=\"__NEXT_DATA__\".*?>(.*)<\\/script.*?>.*?/");
-                jsonMatch = jsonRegex.Match(s);
-            }
-            catch (Exception ex)
-            {
-
+                var isin = (string)marketInstrument["isin"];
+                var code = (string)marketInstrument["code"];
+                if (isin != null && code != null)
+                    codeByIsin[isin] = code;
             }
 
-            JObject jObject = JObject.Parse(jsonMatch.Groups[1].Value);
-            var props = jObject["props"]; 
-            var pageProps = props["pageProps"];
-            var marketData = pageProps["data"];
-            var marketInstruments = marketData?["marketInstruments"];
-            var marketDividends = marketData?["marketDividends"] ?? new JArray();
+            var nz = GetNewZealandTimeZone();
+            var dividendsByCode = new Dictionary<string, List<Dividend>>();
 
             foreach (var marketDividend in marketDividends)
             {
-                string isinDividend = (string) marketDividend["isin"];
+                var isinDividend = (string)marketDividend["isin"];
+                if (isinDividend == null || !codeByIsin.TryGetValue(isinDividend, out var yahooCode))
+                    continue;
 
-                foreach (var marketInstrument in marketInstruments)
+                // Amounts are in the dividend's own currency, and Dividend has no currency field
+                var currency = (string)marketDividend["currencyCode"];
+                if (currency != "NZD")
+                    continue;
+
+                long? expectedSeconds = (long?)marketDividend["expectedDate"];
+                long? payableSeconds = (long?)marketDividend["payableDate"];
+                if (expectedSeconds == null || payableSeconds == null)
+                    continue;
+
+                // NZX dates are midnight New Zealand time, so convert to NZ before taking the date
+                var expected = ToNzDate(expectedSeconds.Value, nz);
+                var payable = ToNzDate(payableSeconds.Value, nz);
+
+                // How the old version of this method stored the same date (UTC, a day early)
+                var epoch = new DateTime(1970, 1, 1);
+                var oldPayable = epoch.AddSeconds(payableSeconds.Value);
+
+                var period = (string)marketDividend["type"];
+                var amount = ReadDouble(marketDividend["amount"]);
+                var supp = ReadDouble(marketDividend["supplementaryAmount"]);
+                var imputation = ReadDouble(marketDividend["imputationCreditAmount"]);
+
+                if (!dividendsByCode.TryGetValue(yahooCode, out var dividends))
                 {
-                    string isinInstrument = (string) marketInstrument["isin"];
-                    if (isinInstrument == isinDividend)
-                    {
-                       
-                        var yahooCode = (string)marketInstrument["code"];
-
-                        var dividends = Dividend.GetYahooCode(yahooCode);
-
-
-                        var expectedSeconds = (long)marketDividend["expectedDate"];
-                        var date = new DateTime(1970, 1, 1);
-                        var expected = date.AddSeconds(expectedSeconds);
-                        var localTime = date.ToLocalTime();
-                        var period = (string) marketDividend["type"];
-                        var amount = (double) marketDividend["amount"];
-                        var supp = (double) marketDividend["supplementaryAmount"];
-                        var imputation = (double) marketDividend["imputationCreditAmount"];
-                        var payableSeconds = (long) marketDividend["payableDate"];
-                        date = new DateTime(1970, 1, 1);
-                        var payable = date.AddSeconds(payableSeconds);
-                        localTime = date.ToLocalTime();
-                        var currency = (string)marketDividend["currencyCode"];
-
-                        var found = dividends.Find(d => d.Payable == payable);
-                        Dividend dividend = found == null ? new Dividend() : found;
-
-                        dividend.YahooCode = yahooCode;
-                        dividend.ExDividend = expected;
-                        dividend.Period = period;
-                        dividend.Amount = amount;
-                        dividend.Supp = supp;
-                        dividend.Imputation = imputation;
-                        dividend.Payable = payable;
-
-                        dividend.Save();
-                    }
+                    dividends = Dividend.GetYahooCode(yahooCode);
+                    dividendsByCode[yahooCode] = dividends;
                 }
+
+                var found = dividends.Find(d => d.Payable == payable || d.Payable == oldPayable);
+                Dividend dividend = found == null ? new Dividend() : found;
+
+                dividend.YahooCode = yahooCode;
+                dividend.ExDividend = expected;
+                dividend.Period = period;
+                dividend.Amount = amount;
+                dividend.Supp = supp;
+                dividend.Imputation = imputation;
+                dividend.Payable = payable;
+
+                dividend.Save();
+
+                if (found == null)
+                    dividends.Add(dividend);
             }
 
+            static DateTime ToNzDate(long seconds, TimeZoneInfo zone) =>
+                TimeZoneInfo.ConvertTime(DateTimeOffset.FromUnixTimeSeconds(seconds), zone).Date;
+
+            // Amounts arrive as strings such as "0.06", and may be missing
+            static double ReadDouble(JToken token) =>
+                double.TryParse(token?.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : 0;
+
+            static TimeZoneInfo GetNewZealandTimeZone()
+            {
+                try { return TimeZoneInfo.FindSystemTimeZoneById("Pacific/Auckland"); }
+                catch (TimeZoneNotFoundException) { return TimeZoneInfo.FindSystemTimeZoneById("New Zealand Standard Time"); }
+            }
         }
 
         static Dividend ParseNZXNode(System.Xml.XmlNode node, int i)

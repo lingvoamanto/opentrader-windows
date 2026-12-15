@@ -6,14 +6,12 @@ namespace OpenTrader
 {
     public partial class DataSeries : ArraySeries
     {
-        List<double> data;
-
-
+        readonly List<double> data;
 
         // this is a special construction for datafiles
         public DataSeries(string name, Bars bars) : base(name,bars)
         {
-            data = new List<double>();
+            data = [];
         }
 
         /*		

@@ -83,7 +83,6 @@ public partial class DataFile : CloudObject<DataFile>, ICloudRepository<DataFile
 
     #region interface methods
     public bool Save(bool syncing=false) => Save(tableName, tableColumns, syncing);
-    public void Remove(bool syncing = false) => Repository.Remove(this, tableName, syncing);
     public DataFile Get(int id)
     {
         var dataFile = Repository.Get(typeof(DataFile), tableName, tableColumns, id) as DataFile;
@@ -395,6 +394,15 @@ public partial class DataFile : CloudObject<DataFile>, ICloudRepository<DataFile
         var first = from.Date;
         var last = to.Date;
 
+        Bars.Open.Clear();
+        Bars.Close.Clear();
+        Bars.Low.Clear();
+        Bars.High.Clear();
+        Bars.Volume.Clear();
+        Bars.Date.Clear();
+        interim.Clear();
+
+        /*
         for (int i = Bars.Count - 1; i >= 0; i--)
         {
             var d = Bars.Date[i].Date;
@@ -410,6 +418,7 @@ public partial class DataFile : CloudObject<DataFile>, ICloudRepository<DataFile
                 barId.RemoveAt(i);
             }
         }
+        */
 
         mCache.Clear();
     }
@@ -541,8 +550,7 @@ public partial class DataFile : CloudObject<DataFile>, ICloudRepository<DataFile
 
     public static DataFiles GetAll(DataSet dataSet)
     {
-        DataFiles dataFiles = new DataFiles();
-        dataFiles.dataset = dataSet;
+        DataFiles dataFiles = new DataFiles(dataSet);
 
         var dbCommand = Repository.Connection.CreateCommand();
         dbCommand.CommandText = "SELECT id, name, description, yahoo_code, yahoo_start, watching, trading_prompt, trading_notes, watch_amount, has_read_historical, image, dataset_guid, last_updated, guid, zero_volume FROM 'datafiles' WHERE dataset_guid='" + dataSet.Guid.ToString() + "'";

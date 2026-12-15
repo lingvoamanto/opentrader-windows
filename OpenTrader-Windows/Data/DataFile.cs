@@ -67,9 +67,9 @@ namespace OpenTrader.Data
             set { mReaderCodes = value; }
         }
 
-        public DataSet DataSet
+        public DataSet? DataSet
         {
-            get => datafiles?.dataset;
+            get => datafiles?.DataSet;
         }
 
 #if __IOS__
@@ -98,9 +98,9 @@ namespace OpenTrader.Data
             this.datafiles = datafiles;
             if (datafiles != null)
             {
-                if (datafiles.dataset != null)
+                if (datafiles.DataSet != null)
                 {
-                    this.DatasetGuid = datafiles.dataset.Guid;
+                    this.DatasetGuid = datafiles.DataSet.Guid;
                 }
             }
 

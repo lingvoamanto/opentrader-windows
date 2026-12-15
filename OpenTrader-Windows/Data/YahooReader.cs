@@ -11,6 +11,8 @@ using System.Net.Http;
 using System.Linq;
 using OpenCompiler;
 using System.Globalization;
+using System.Text.Json;
+
 
 
 #if __WINDOWS__
@@ -124,8 +126,180 @@ namespace OpenTrader.Data
             YahooResponse.Close();
         }
 
-
         public ReadResult ReadHistorical(DataFile datafile, DateTime startDate, DateTime lastDate, bool ignoreErrors = false)
+        {
+            int index; // Here so we can debug
+            DataSet dataset = datafile.DataSet;
+            string yahoocode = datafile.ReaderCodes[Name];
+            if (yahoocode == "" || yahoocode == null)
+            {
+                yahoocode = (datafile.YahooCode == "" ? datafile.Name : datafile.YahooCode);
+                if (dataset != null)
+                {
+                    yahoocode = dataset.YahooPrefix + yahoocode + dataset.YahooSuffix;
+                }
+            }
+
+            // e.g. https://query1.finance.yahoo.com/v8/finance/chart/SKT.NZ?period1=1105095600&period2=1797453641&interval=1d
+            string urlChart = "https://query1.finance.yahoo.com/v8/finance/chart/{0}?period1={1}&period2={2}&interval=1d";
+            DateTime epoch = new System.DateTime(1970, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc);
+            long unixStart = (long)Math.Round((startDate.ToUniversalTime() - epoch).TotalSeconds, 0);
+            long unixFinish = (long)Math.Round((DateTime.Now.AddDays(2).ToUniversalTime() - epoch).TotalSeconds, 0);
+
+            var yahooURL = string.Format(urlChart, Uri.EscapeDataString(yahoocode), unixStart, unixFinish);
+
+            var request = (HttpWebRequest)WebRequest.Create(yahooURL);
+            request.Timeout = 180000;
+            request.AllowAutoRedirect = true;
+            request.AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate;
+            if (request.CookieContainer == null)
+            {
+                request.CookieContainer = new CookieContainer();
+            }
+            foreach (var cookie in Cookies)
+            {
+                request.CookieContainer.Add(cookie);
+            }
+
+            request.Method = "GET";
+            ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls11 | SecurityProtocolType.Tls12 | SecurityProtocolType.Tls;
+
+            string[] agents = new string[] { "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/137.0.0.0 Safari/537.36 Edg/137.0.0.0" };
+            int agent = rnd.Next(0, agents.Length);
+
+            request.UserAgent = agents[agent];
+            request.Headers["User-Agent"] = agents[agent];
+            var json = string.Empty;
+            try
+            {
+                using (var response = (HttpWebResponse)request.GetResponse())
+                {
+                    using (var stream = response.GetResponseStream())
+                    {
+                        if (stream != null)
+                        {
+                            json = new StreamReader(stream).ReadToEnd();
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                return ReadResult.NoResponse;
+            }
+
+            if (json == string.Empty)
+            {
+                return ReadResult.Empty;
+            }
+
+            long[] timestamps;
+            double?[] opens, highs, lows, closes, volumes;
+            int gmtOffset = 0;
+            int decimals = 4;
+
+            try
+            {
+                using (var doc = JsonDocument.Parse(json))
+                {
+                    var chart = doc.RootElement.GetProperty("chart");
+                    var results = chart.GetProperty("result");
+                    if (results.ValueKind != JsonValueKind.Array || results.GetArrayLength() == 0)
+                    {
+                        return ReadResult.Empty;
+                    }
+
+                    var first = results[0];
+                    if (first.TryGetProperty("meta", out var meta))
+                    {
+                        if (meta.TryGetProperty("gmtoffset", out var g)) gmtOffset = g.GetInt32();
+                        if (meta.TryGetProperty("priceHint", out var p) && p.ValueKind == JsonValueKind.Number) decimals = p.GetInt32();
+                    }
+
+                    // A ticker with no bars in the range comes back with no timestamp array
+                    if (!first.TryGetProperty("timestamp", out var tsElement) || tsElement.ValueKind != JsonValueKind.Array)
+                    {
+                        return ReadResult.Empty;
+                    }
+
+                    timestamps = new long[tsElement.GetArrayLength()];
+                    int t = 0;
+                    foreach (var e in tsElement.EnumerateArray())
+                    {
+                        timestamps[t++] = e.GetInt64();
+                    }
+
+                    var q = first.GetProperty("indicators").GetProperty("quote")[0];
+                    opens = ReadSeries(q.GetProperty("open"));
+                    highs = ReadSeries(q.GetProperty("high"));
+                    lows = ReadSeries(q.GetProperty("low"));
+                    closes = ReadSeries(q.GetProperty("close"));
+                    volumes = ReadSeries(q.GetProperty("volume"));
+                }
+            }
+            catch (Exception ex)
+            {
+                return ReadResult.BadMatch;
+            }
+
+            int count = timestamps.Length;
+            if (opens.Length != count || highs.Length != count || lows.Length != count ||
+                closes.Length != count || volumes.Length != count)
+            {
+                return ReadResult.BadMatch;
+            }
+
+            // Yahoo returns oldest first; the old HTML table was newest first, so keep that order
+            for (int i = count - 1; i >= 0; i--)
+            {
+                // Days with no trading come back as null
+                if (opens[i] == null || highs[i] == null || lows[i] == null || closes[i] == null)
+                {
+                    continue;
+                }
+
+                // Trade date in the exchange's own time zone, not this PC's
+                var local = DateTimeOffset.FromUnixTimeSeconds(timestamps[i] + gmtOffset).UtcDateTime;
+                DateTime date = new DateTime(local.Year, local.Month, local.Day);
+
+                double open = Math.Round(opens[i].Value, decimals);
+                double high = Math.Round(highs[i].Value, decimals);
+                double low = Math.Round(lows[i].Value, decimals);
+                double close = Math.Round(closes[i].Value, decimals);
+                double volume = volumes[i] ?? 0;
+
+                if (volume > float.Epsilon)
+                {
+                    AddBar(datafile, date, open, high, low, close, volume, true);
+                }
+                else
+                {
+                    bool found = false;
+                    if (datafile.Bars.Count == 0)
+                        AddBar(datafile, date, open, high, low, close, volume, true);
+                    else
+                    {
+                        index = datafile.Bars.Find(date, out found);
+                        if (index == -1 || datafile.Bars.Volume[index] <= float.Epsilon)
+                            AddBar(datafile, date, open, high, low, close, volume, true);
+                    }
+                }
+            }
+            return ReadResult.Success;
+
+            static double?[] ReadSeries(JsonElement array)
+            {
+                var values = new double?[array.GetArrayLength()];
+                int i = 0;
+                foreach (var e in array.EnumerateArray())
+                {
+                    values[i++] = e.ValueKind == JsonValueKind.Number ? e.GetDouble() : (double?)null;
+                }
+                return values;
+            }
+        }
+
+        public ReadResult ReadHistorical_Old(DataFile datafile, DateTime startDate, DateTime lastDate, bool ignoreErrors = false)
         {
             /*
             var problemDate = new DateTime(2024, 2, 1).ToUniversalTime().Date;
