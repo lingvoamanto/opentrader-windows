@@ -69,9 +69,9 @@ namespace OpenCompiler
                     if (line != token.Line)
                     {
                         line = token.Line;
-                        instructions.Add(new Instruction(OpCode.noop, line, "line "+line));
+                        instructions.Add(new Instruction(OpCode.noop, line, "line " + line));
                     }
-                    
+
                     column = token.Column;
                 }
                 return token;
@@ -113,10 +113,6 @@ namespace OpenCompiler
         private void Next()
         {
             pos++;
-            if (instructions.Count == 1080)
-            {
-                System.Diagnostics.Debug.WriteLine("line reached " + pos);
-            }
         }
 
         private void Rewind()
@@ -234,18 +230,18 @@ namespace OpenCompiler
                 new("purple", unchecked((int)0xff800080)),
                 new("red", unchecked((int)0xffff0000)),
                 new("transparent", unchecked((int)0x00ffffff))}));
-            var lineSymbol = new EnumSymbol("Line", new List<EnumValue>() {new("histogram", 0), new("dashes", 1), new("solid", 2), new("dots", 3)});
+            var lineSymbol = new EnumSymbol("Line", new List<EnumValue>() { new("histogram", 0), new("dashes", 1), new("solid", 2), new("dots", 3) });
             symbols.Add(lineSymbol);
-            var extremaSymbol = new EnumSymbol("Extrema", new List<EnumValue>() { new("peak", 0),  new("trough", 1) });
+            var extremaSymbol = new EnumSymbol("Extrema", new List<EnumValue>() { new("peak", 0), new("trough", 1) });
             symbols.Add(extremaSymbol);
-            symbols.Add(new ProcSymbol("description", SymbolType.String, new List<SymbolType>() { SymbolType.Series }, true ));
+            symbols.Add(new ProcSymbol("description", SymbolType.String, new List<SymbolType>() { SymbolType.Series }, true));
             symbols.Add(new ProcSymbol("drawLabel", SymbolType.Void, new List<SymbolType>() { SymbolType.Pane, SymbolType.String, SymbolType.Int }, true));
             symbols.Add(new ProcSymbol("plotSeries", SymbolType.Void, new List<SymbolType>() { SymbolType.Pane, SymbolType.Series, SymbolType.Int, SymbolType.Int, SymbolType.Int }, true));
             symbols.Add(new ProcSymbol("plotSeriesFillBand", SymbolType.Void, new List<SymbolType>() { SymbolType.Pane, SymbolType.Series, SymbolType.Series, SymbolType.Int, SymbolType.Int, SymbolType.Int, SymbolType.Int }, true));
             symbols.Add(new ProcSymbol("plotSeriesOscillator", SymbolType.Void, new List<SymbolType>() { SymbolType.Pane, SymbolType.Series, SymbolType.Float, SymbolType.Float, SymbolType.Int, SymbolType.Int, SymbolType.Int, SymbolType.Int, SymbolType.Int }, true));
-            symbols.Add(new ProcSymbol("pricePane", SymbolType.Pane, new List<SymbolType>() {}, true));
+            symbols.Add(new ProcSymbol("pricePane", SymbolType.Pane, new List<SymbolType>() { }, true));
             symbols.Add(new ProcSymbol("volumePane", SymbolType.Pane, new List<SymbolType>() { }, true));
-            symbols.Add(new ProcSymbol("chartType", SymbolType.Int, new List<SymbolType>() {}, true ));
+            symbols.Add(new ProcSymbol("chartType", SymbolType.Int, new List<SymbolType>() { }, true));
             symbols.Add(new ProcSymbol("candleWidth", SymbolType.Int, new List<SymbolType>() { }, true));
             symbols.Add(new ProcSymbol("getCandles", SymbolType.Candles, new List<SymbolType>() { SymbolType.Int, SymbolType.Int }, true));
             symbols.Add(new ProcSymbol("annotateBar", SymbolType.Void, new List<SymbolType>() { SymbolType.String, SymbolType.Int, SymbolType.Bool, SymbolType.Int, SymbolType.Int }, true)); // (string text, int bar, bool above, System.Drawing.Color fontcolor, System.Drawing.Color background, Font? font=null)
@@ -422,7 +418,8 @@ namespace OpenCompiler
                                 {
                                     throw new CompilerException("Bad type " + look.Source + " in call list of " + symbol.Name, line, column);
                                 }
-                                else {
+                                else
+                                {
                                     procSymbol.Parameters.Add(SymbolType.Enum);
                                 }
                                 break;
@@ -604,12 +601,13 @@ namespace OpenCompiler
                             break;
                         case "[":
                             symbol.Type = SymbolType.Array;
-                            symbol =  symbol.ToArraySymbol();
+                            symbol = symbol.ToArraySymbol();
                             ArrayDefinition(symbol as ArraySymbol);
                             break;
                         default:
                             var @enum = symbols.Find(e => e.Name == look.Source && e is EnumSymbol);
-                            if (@enum == null){
+                            if (@enum == null)
+                            {
                                 throw new CompilerException("type expected", line, column);
                             }
                             else
@@ -620,7 +618,7 @@ namespace OpenCompiler
                             break;
                     }
 
-                    
+
 
 
                     if (look.Source == ";" || look.Source == "\n")
@@ -635,7 +633,8 @@ namespace OpenCompiler
                         symbol.Offset = Block.CurrentBlock.Offset;
                         Block.CurrentBlock.Add(1);
                         Assignment(symbol);
-                    } else
+                    }
+                    else
                     {
                         throw new CompilerException("; or = expected", line, column);
                     }
@@ -643,7 +642,7 @@ namespace OpenCompiler
                 }
                 else
                 {
-                    throw new CompilerException("Identifier '"+look.Source+"' already declared", line, column);
+                    throw new CompilerException("Identifier '" + look.Source + "' already declared", line, column);
                 }
             }
             else
@@ -689,7 +688,7 @@ namespace OpenCompiler
             Next();
             Match("]");
         }
-            
+
 
         void Assignment(Symbol symbol)
         {
@@ -724,15 +723,15 @@ namespace OpenCompiler
             }
 
             instructions.Add(new Instruction(OpCode.frame, Block.CurrentBlock.Frame - symbol.Block.Frame));
-            instructions.Add(new Instruction(OpCode.store, symbol.Offset, "Assignment to "+symbol.Name));
+            instructions.Add(new Instruction(OpCode.store, symbol.Offset, "Assignment to " + symbol.Name));
         }
 
-        void CallProcedure(ProcSymbol symbol, Symbol? classSymbol=null)
+        void CallProcedure(ProcSymbol symbol, Symbol? classSymbol = null)
         {
             Match("(");
             int i = 0;
 
-            instructions.Add(new Instruction(OpCode.pushf, 0,"Create new frame for procedure call to "+symbol.Name));
+            instructions.Add(new Instruction(OpCode.pushf, 0, "Create new frame for procedure call to " + symbol.Name));
             Block block = new(Block.CurrentBlock);
 
             if (classSymbol != null)
@@ -778,11 +777,11 @@ namespace OpenCompiler
                         break;
                 }
 
-                instructions.Add(new Instruction(OpCode.frame, 0,"Set current frame for parameter "+i.ToString()));
+                instructions.Add(new Instruction(OpCode.frame, 0, "Set current frame for parameter " + i.ToString()));
                 instructions.Add(new Instruction(OpCode.alloc, 1));
-                instructions.Add(new Instruction(OpCode.store, i,"Store "+ symbol.Parameters[i].Name + " parameter"));
+                instructions.Add(new Instruction(OpCode.store, i, "Store " + symbol.Parameters[i].Name + " parameter"));
 
-                if (look.Source == null || look.Source != "," )
+                if (look.Source == null || look.Source != ",")
                 {
                     break;
                 }
@@ -823,23 +822,23 @@ namespace OpenCompiler
             switch (look.Source)
             {
                 case "if":
-                    DoIf(currentBlock) ;
+                    DoIf(currentBlock);
                     break;
                 case "while":
-                    DoWhile (currentBlock) ;
+                    DoWhile(currentBlock);
                     break;
                 case "return":
                     Next();
-                    Return (currentBlock);
+                    Return(currentBlock);
                     break;
                 case "for":
                     DoFor(currentBlock);
                     break;
                 default:
-                    var symbol = symbols.Find(s=>s.Name == look!.Source);
+                    var symbol = symbols.Find(s => s.Name == look!.Source);
                     if (symbol == null)
                     {
-                        throw new CompilerException(look!.Source + " is not a valid identifier",line,column);
+                        throw new CompilerException(look!.Source + " is not a valid identifier", line, column);
                     }
                     Next();
                     if (symbol.Type == SymbolType.Proc)
@@ -851,13 +850,12 @@ namespace OpenCompiler
                         }
                         else
                         {
-                            throw new CompilerException("proc "+symbol.Name+" must have return type void",line,column);
+                            throw new CompilerException("proc " + symbol.Name + " must have return type void", line, column);
                         }
                     }
-                    else 
+                    else
                     {
-                        Assignment(symbol);
-                        instructions.Add(new Instruction(OpCode.store, symbol.Offset,symbol.Name));
+                        Assignment(symbol); // Assignment emits the frame and store itself
                     }
                     break;
             }
@@ -1087,7 +1085,7 @@ namespace OpenCompiler
                 Match("&");
                 NotFactor();
                 instructions.Add(new Instruction(OpCode.and, 0));
-                instructions.Add(new Instruction(OpCode.pop,0));
+                instructions.Add(new Instruction(OpCode.pop, 0));
             }
         }
 
@@ -1117,7 +1115,7 @@ namespace OpenCompiler
             {
                 instructions.Add(new Instruction(OpCode.move, false));
                 Next();
-            } 
+            }
             else
             {
                 Relation();
@@ -1223,7 +1221,7 @@ namespace OpenCompiler
                         Match(".");
                         var proc = symbols.FindLast(s => s.Name == look!.Source);
                         Next();
-                        CallProcedure(proc as ProcSymbol,symbol);
+                        CallProcedure(proc as ProcSymbol, symbol);
                         return (proc as ProcSymbol).ReturnType;
                         break;
                     case SymbolType.ProcSymbol:
@@ -1242,7 +1240,7 @@ namespace OpenCompiler
         {
             Match(".");
 
-            var @class = classes.Find(c=>c.Name == classSymbol.Type.Name);
+            var @class = classes.Find(c => c.Name == classSymbol.Type.Name);
 
             if (@class == null)
             {
@@ -1265,7 +1263,7 @@ namespace OpenCompiler
                     break;
                 case SymbolType.ProcSymbol:
                     Next();
-                    CallProcedure(symbol as ProcSymbol,classSymbol);
+                    CallProcedure(symbol as ProcSymbol, classSymbol);
                     break;
                 default:
                     throw (new CompilerException("class procedure expected", line, column));
@@ -1283,7 +1281,7 @@ namespace OpenCompiler
             {
                 if (look == null)
                 {
-                    throw (new CompilerException("literal or identifier expected",line,column));
+                    throw (new CompilerException("literal or identifier expected", line, column));
                 }
 
                 var symbol = symbols.FindLast(s => s.Name == look!.Source);
@@ -1337,7 +1335,7 @@ namespace OpenCompiler
         void Expression()
         {
             Term();
-            while (look != null && new string[] {"+", "-" }.Contains(look.Source))
+            while (look != null && new string[] { "+", "-" }.Contains(look.Source))
             {
                 instructions.Add(new Instruction(OpCode.pshr, 0));
                 switch (look.Source)
@@ -1394,13 +1392,13 @@ namespace OpenCompiler
         void Term()
         {
             SignedFactor();
-            while (look != null && look.Source == "*" || look.Source == "/")
+            while (look != null && (look.Source == "*" || look.Source == "/"))
             {
-                if (look != null && look.Source == "*")
+                if (look.Source == "*")
                 {
                     Multiply();
                 }
-                else if (look != null && look.Source == "/")
+                else if (look.Source == "/")
                 {
                     Divide();
                 }
@@ -1427,10 +1425,10 @@ namespace OpenCompiler
         void Relation()
         {
             Expression();
-            if (look != null && new string[]{"==","!=","<",">","<=",">="}.Contains(look.Source))
+            if (look != null && new string[] { "==", "!=", "<", ">", "<=", ">=" }.Contains(look.Source))
             {
                 instructions.Add(new Instruction(OpCode.pshr, 0));
-                switch(look.Source)
+                switch (look.Source)
                 {
                     case "==":
                         Equals();
@@ -1498,7 +1496,7 @@ namespace OpenCompiler
             // load and store the type
             instructions.Add(new Instruction(OpCode.alloc, 1));
             instructions.Add(new Instruction(OpCode.move, symbol.ReturnType));
-            instructions.Add(new Instruction(OpCode.store, 1, "Store "+symbol.ReturnType+" object"));
+            instructions.Add(new Instruction(OpCode.store, 1, "Store " + symbol.ReturnType + " object"));
             Expression();
             instructions.Add(new Instruction(OpCode.frame, 0, "Set current frame for index"));
             instructions.Add(new Instruction(OpCode.alloc, 1));
@@ -1585,7 +1583,7 @@ namespace OpenCompiler
                 }
                 else
                 {
-                    throw (new CompilerException("unable to convert "+ look.Source, line, column));
+                    throw (new CompilerException("unable to convert " + look.Source, line, column));
                 }
                 Next();
             }
@@ -1652,10 +1650,10 @@ namespace OpenCompiler
         {
             string output = "";
             int address = 0;
-            foreach(var instruction in instructions)
+            foreach (var instruction in instructions)
             {
                 output += string.Format("{0:000}", address) + ": " + instruction.OpCode.ToString() + " ";
-                
+
                 if (instruction.Parameter is int)
                 {
                     output += (int)instruction.Parameter;
@@ -1688,7 +1686,7 @@ namespace OpenCompiler
 
                 if (!string.IsNullOrEmpty(instruction.Comment))
                 {
-                    output += " ; "+instruction.Comment;
+                    output += " ; " + instruction.Comment;
                 }
 
                 output += '\n';
