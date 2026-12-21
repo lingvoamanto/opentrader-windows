@@ -916,7 +916,8 @@ namespace OpenCompiler
             BoolExpression();
             int breakAddress = instructions.Count;
             instructions.Add(new Instruction(OpCode.brtrue, (int)0)); // this is a dummy to be replaced later
-            DoBlock(currentBlock);
+            Block whileBlock = new Block(Block.CurrentBlock);
+            DoBlock(whileBlock);
             instructions.Add(new Instruction(OpCode.bra, whileAddress));
             instructions[breakAddress] = new Instruction(OpCode.brfalse, instructions.Count);  // replace break
         }
