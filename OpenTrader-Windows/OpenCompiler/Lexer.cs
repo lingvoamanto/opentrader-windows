@@ -68,6 +68,7 @@ namespace OpenCompiler
 
             while (pos < source.Length) {
                 SkipWhite();
+                if (pos >= source.Length) break;
                 Token? token;
                 if (IsAlpha(look))
                     token = GetKeyWordOrName();
@@ -279,11 +280,26 @@ namespace OpenCompiler
             return token;
         }
 
-        private void  SkipWhite()
+        private void SkipWhite()
         {
-            while (look == ' ')
+            while (true)
             {
-                Next();
+                if (look == ' ' || look == '\t')
+                {
+                    Next();
+                }
+                else if (look == '/' && pos + 1 < source.Length && source[pos + 1] == '/')
+                {
+                    // a comment runs to the end of the line; the line end itself is still a token
+                    while (look != '\n' && look != '\r' && look != '\0')
+                    {
+                        Next();
+                    }
+                }
+                else
+                {
+                    break;
+                }
             }
         }
 

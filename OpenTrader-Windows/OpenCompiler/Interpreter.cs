@@ -19,7 +19,7 @@ namespace OpenCompiler
 {
     internal class Interpreter
     {
-        List<int> breakpoints = new List<int>() { 1149 };
+        List<int> breakpoints = new List<int>();
         List<object> property = new List<object>();
         List<Frame> frameStack = new List<Frame>();
         List<object>? stack;
@@ -30,10 +30,16 @@ namespace OpenCompiler
         List<Symbol> symbols;
         OpenScript openScript;
 
-        public Interpreter(List<Instruction> instructions, List<Symbol> symbols) 
+        static bool IsNumber(object o) => o is int || o is double;
+
+        public Interpreter(List<Instruction> instructions, List<Symbol> symbols, OpenScript? openScript = null)
         {
             this.instructions = instructions;
             this.symbols = symbols;
+            if (openScript != null)
+            {
+                this.openScript = openScript;
+            }
         }
 
         /*
@@ -203,27 +209,13 @@ namespace OpenCompiler
                         address += 1;
                         break;
                     case OpCode.cmpr: // compare the stack with the register, leaving the result on the stack
-                        var typeOfRegister = register.GetType();
-                        var typeOfStackTop = stack[^1].GetType();
-                        if (register is int && stack[^1] is double)
+                        if (IsNumber(register) && IsNumber(stack[^1]))
                         {
-                            var result = ((double)stack[^1]).CompareTo((int)register);
-                            stack[^1] = result;
-                        }
-                        else if (register is int && stack[^1] is int)
-                        {
-                            var result = ((int)stack[^1]).CompareTo((int)register);
-                            stack[^1] = result;
-                        }
-                        else if (register is double && stack[^1] is double)
-                        {
-                            var result = ((double)stack[^1]).CompareTo((double)register);
-                            stack[^1] = result;
+                            stack[^1] = Convert.ToDouble(stack[^1]).CompareTo(Convert.ToDouble(register));
                         }
                         else if (register is string && stack[^1] is string)
                         {
-                            var result = ((string)stack[^1]).CompareTo((string)register);
-                            stack[^1] = result;
+                            stack[^1] = ((string)stack[^1]).CompareTo((string)register);
                         }
                         else
                         {
@@ -337,9 +329,9 @@ namespace OpenCompiler
                         {
                             stack[^1] = (int)register + (int)stack[^1];
                         }
-                        else if (register is double && stack[^1] is double)
+                        else if (IsNumber(register) && IsNumber(stack[^1]))
                         {
-                            stack[^1] = (double)register + (double)stack[^1];
+                            stack[^1] = Convert.ToDouble(register) + Convert.ToDouble(stack[^1]);
                         }
                         else if (register is string && stack[^1] is string)
                         {
@@ -355,37 +347,33 @@ namespace OpenCompiler
                         }
                         address += 1;
                         break;
-                    case OpCode.sub: // subtract register from stack, leave result on the stack
+                    case OpCode.sub: // subtract register from stack (left minus right), leave result on the stack
                         if (register is int && stack[^1] is int)
                         {
-                            stack[^1] = (int)register - (int)stack[^1];                        
+                            stack[^1] = (int)stack[^1] - (int)register;
                         }
-                        else if (register is double && stack[^1] is double)
+                        else if (IsNumber(register) && IsNumber(stack[^1]))
                         {
-                            stack[^1] = (double)register - (double)stack[^1];
+                            stack[^1] = Convert.ToDouble(stack[^1]) - Convert.ToDouble(register);
                         }
                         else if (register is DataSeries && stack[^1] is DataSeries)
                         {
                             stack[^1] = (DataSeries)stack[^1] - (DataSeries)register;
                         }
-                        else 
+                        else
                         {
                             stack[^1] = 0;
                         }
                         address += 1;
                         break;
                     case OpCode.div: // divide stack by register, leave result on the stack
-                        if (register is int && stack[^1] is int)
+                        if (IsNumber(register) && IsNumber(stack[^1]))
                         {
-                            stack[^1] = (double)register / (double)stack[^1]  ;
-                        }
-                        else if (register is double && stack[^1] is double)
-                        {
-                            stack[^1] = (double)register / (double)stack[^1]  ;
+                            stack[^1] = Convert.ToDouble(register) / Convert.ToDouble(stack[^1]);
                         }
                         else if (register is DataSeries && stack[^1] is int)
                         {
-                            stack[^1] = (DataSeries )register / (int )stack[^1]  ;
+                            stack[^1] = (DataSeries)register / (int)stack[^1];
                         }
                         else if (register is DataSeries && stack[^1] is double)
                         {
@@ -397,14 +385,14 @@ namespace OpenCompiler
                         }
                         address += 1;
                         break;
-                    case OpCode.mul: // mulitply register by stack, leave result on the stack
+                    case OpCode.mul: // multiply register by stack, leave result on the stack
                         if (register is int && stack[^1] is int)
                         {
                             stack[^1] = (int)register * (int)stack[^1];
                         }
-                        else if (register is double && stack[^1] is double)
+                        else if (IsNumber(register) && IsNumber(stack[^1]))
                         {
-                            stack[^1] = (double)register * (double)stack[^1];
+                            stack[^1] = Convert.ToDouble(register) * Convert.ToDouble(stack[^1]);
                         }
                         else if (register is int && stack[^1] is DataSeries)
                         {
@@ -475,6 +463,9 @@ namespace OpenCompiler
                 case "argb":
                     argb();
                     break;
+                case "barCount":
+                    barCount();
+                    break;
                 case "bollingerLower":
                     bollingerLower();
                     break;
@@ -517,6 +508,15 @@ namespace OpenCompiler
                 case "getMember":
                     getMember();
                     break;
+                case "high":
+                    high();
+                    break;
+                case "low":
+                    low();
+                    break;
+                case "open":
+                    open();
+                    break;
                 case "periodHigh":
                     periodHigh();
                     break;
@@ -538,8 +538,14 @@ namespace OpenCompiler
                 case "print":
                     print();
                     break;
+                case "range":
+                    range();
+                    break;
                 case "sma":
                     sma();
+                    break;
+                case "seriesValue":
+                    register = ((DataSeries)frame!.Memory[0])[(int)frame!.Memory[1]];
                     break;
                 case "stochastic":
                     stochastic();
@@ -575,13 +581,16 @@ namespace OpenCompiler
             register = color;
         }
 
-
+        public void barCount()
+        {
+            register = openScript.Bars.Count;
+        }
 
         public void bollingerLower()
         {
             DataSeries series = frame!.Memory[0] as DataSeries;
             int period = (int)frame!.Memory[1];
-            double stdDevs = (double)frame!.Memory[2];
+            double stdDevs = Convert.ToDouble(frame!.Memory[2]);
             register = OpenTrader.Indicators.BBandLower.Series(series, period, stdDevs);
         }
 
@@ -589,7 +598,7 @@ namespace OpenCompiler
         {
             DataSeries series = frame!.Memory[0] as DataSeries;
             int period = (int)frame!.Memory[1];
-            double stdDevs = (double)frame!.Memory[2];
+            double stdDevs = Convert.ToDouble(frame!.Memory[2]);
             register = OpenTrader.Indicators.BBandUpper.Series(series, period, stdDevs);
         }
 
@@ -630,13 +639,13 @@ namespace OpenCompiler
 
         public void findProfitable()
         {
-            var candles = (Candles) frame!.Memory[0]!;
-            var marketType = (MarketType) frame!.Memory[1]!;
+            var candles = (Candles)frame!.Memory[0]!;
+            var marketType = (MarketType)frame!.Memory[1]!;
             var n = (int)frame!.Memory[2];
             var ratioType = (RatioType)frame!.Memory[3]!;
-            var ratio = (double)frame!.Memory[4]!;
+            var ratio = Convert.ToDouble(frame!.Memory[4]!);
             var startIdx = (int)frame!.Memory[5]!;
-            register = candles.FindProfitable(openScript.DataSet,marketType,n,ratioType,ratio,startIdx);
+            register = candles.FindProfitable(openScript.DataSet, marketType, n, ratioType, ratio, startIdx);
         }
 
         public void getCandles()
@@ -731,6 +740,16 @@ namespace OpenCompiler
             register = OpenTrader.Indicators.EMA.Series(series, period);
         }
 
+        public void high()
+        {
+            register = openScript.Bars.High;
+        }
+
+        public void low()
+        {
+            register = openScript.Bars.Low;
+        }
+
         public void makeArray()
         {
             string type = (string) frame!.Memory[0];
@@ -755,6 +774,11 @@ namespace OpenCompiler
                     register = new List<double>();
                     break;
             }
+        }
+
+        public void open()
+        {
+            register = openScript.Bars.Open;
         }
 
         public void periodHigh()
@@ -811,8 +835,8 @@ namespace OpenCompiler
         {
             OpenTrader.Pane pane = (OpenTrader.Pane)frame!.Memory[0];
             DataSeries source = (DataSeries)frame!.Memory[1];
-            Double overbought = (double)frame!.Memory[2];
-            Double oversold = (double)frame!.Memory[3];
+            Double overbought = Convert.ToDouble(frame!.Memory[2]);
+            Double oversold = Convert.ToDouble(frame!.Memory[3]);
             System.Drawing.Color overboughtColor = System.Drawing.Color.FromArgb((int)frame!.Memory[4]);
             System.Drawing.Color oversoldColor = System.Drawing.Color.FromArgb((int)frame!.Memory[5]);
             System.Drawing.Color color = System.Drawing.Color.FromArgb((int)frame!.Memory[6]);
@@ -836,6 +860,13 @@ namespace OpenCompiler
         public void print()
         {
             System.Diagnostics.Debug.WriteLine(frame!.Memory[0]);
+        }
+
+        public void range()
+        {
+            int first = (int)frame!.Memory[0];
+            int last = (int)frame!.Memory[1];
+            register = last < first ? new List<int>() : Enumerable.Range(first, last - first + 1).ToList();
         }
 
         public void sma()

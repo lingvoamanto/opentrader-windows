@@ -174,6 +174,9 @@ namespace OpenCompiler
             symbols.Add(new ProcSymbol("periodLow", SymbolType.Series, new List<SymbolType>() { SymbolType.Series, SymbolType.Int }, true));
             symbols.Add(new ProcSymbol("bollingerUpper", SymbolType.Series, new List<SymbolType>() { SymbolType.Series, SymbolType.Int, SymbolType.Float }, true));
             symbols.Add(new ProcSymbol("bollingerLower", SymbolType.Series, new List<SymbolType>() { SymbolType.Series, SymbolType.Int, SymbolType.Float }, true));
+            symbols.Add(new ProcSymbol("open", SymbolType.Series, new List<SymbolType>() { }, true));
+            symbols.Add(new ProcSymbol("high", SymbolType.Series, new List<SymbolType>() { }, true));
+            symbols.Add(new ProcSymbol("low", SymbolType.Series, new List<SymbolType>() { }, true));
             symbols.Add(new ProcSymbol("close", SymbolType.Series, new List<SymbolType>() { }, true));
             symbols.Add(new ProcSymbol("volume", SymbolType.Series, new List<SymbolType>() { }, true));
             symbols.Add(new ProcSymbol("rgb", SymbolType.Series, new List<SymbolType>() { SymbolType.Int, SymbolType.Int, SymbolType.Int }, true));
@@ -247,6 +250,8 @@ namespace OpenCompiler
             symbols.Add(new ProcSymbol("getCandles", SymbolType.Candles, new List<SymbolType>() { SymbolType.Int, SymbolType.Int }, true));
             symbols.Add(new ProcSymbol("annotateBar", SymbolType.Void, new List<SymbolType>() { SymbolType.String, SymbolType.Int, SymbolType.Bool, SymbolType.Int, SymbolType.Int }, true)); // (string text, int bar, bool above, System.Drawing.Color fontcolor, System.Drawing.Color background, Font? font=null)
             symbols.Add(new ProcSymbol("findProfitable", SymbolType.Array, new List<SymbolType>() { SymbolType.Candles, SymbolType.Int, SymbolType.Int, SymbolType.Int, SymbolType.Float, SymbolType.Int }, true));
+            symbols.Add(new ProcSymbol("range", SymbolType.Int, new List<SymbolType>() { SymbolType.Int, SymbolType.Int }, true)); // range(first, last) includes last; the return type is the type of each element
+            symbols.Add(new ProcSymbol("barCount", SymbolType.Int, new List<SymbolType>() { }, true));
 
             classes.Add(new Class("Candle")
             {
@@ -864,21 +869,44 @@ namespace OpenCompiler
             BoolExpression();
             int ifAddress = instructions.Count;
             instructions.Add(new Instruction(OpCode.brfalse, (int)0)); // this is a dummy to be replaced in a few lines
-            var ifBlock = new Block(currentBlock);
+            var ifBlock = new Block(Block.CurrentBlock);
             DoBlock(ifBlock);
-            if (look.Source == "else")
+            SkipToElse();
+            if (look != null && look.Source == "else")
             {
                 Next();
                 int endThenAddress = instructions.Count;  // this is the instruction on the next line
-                instructions.Add(new Instruction(OpCode.bra, (int)0)); 
+                instructions.Add(new Instruction(OpCode.bra, (int)0));
                 instructions[ifAddress] = new Instruction(OpCode.brfalse, instructions.Count); // replace with actual branch
-                var elseBlock = new Block(currentBlock);
-                DoBlock(elseBlock);
+                if (look != null && look.Source == "if")
+                {
+                    DoIf(currentBlock);   // else if
+                }
+                else
+                {
+                    var elseBlock = new Block(Block.CurrentBlock);
+                    DoBlock(elseBlock);
+                }
                 instructions[endThenAddress] = new Instruction(OpCode.bra, instructions.Count); // replace if branch
-            } else
+            }
+            else
             {
                 instructions[ifAddress] = new Instruction(OpCode.brfalse, instructions.Count); // replace if branch
-            }        
+            }
+        }
+
+        // If "else" is the next thing after any line ends, move to it, so it can sit on the line after the "}"
+        void SkipToElse()
+        {
+            int i = pos;
+            while (i < tokens.Count && (tokens[i].Source == "\n" || tokens[i].Source == ";"))
+            {
+                i++;
+            }
+            if (i < tokens.Count && tokens[i].Source == "else")
+            {
+                pos = i;
+            }
         }
 
         void DoWhile(Block currentBlock)
@@ -900,7 +928,7 @@ namespace OpenCompiler
             var found = symbols.Find(s => s.Name == look.Source);
             if (found == null)
             {
-                var forBlock = new Block(currentBlock);
+                var forBlock = new Block(Block.CurrentBlock);
                 var elementSymbol = new Symbol(look.Source, SymbolType.Int); // Symbol.Int is a placeholder till we figure out the type
                 symbols.Add(elementSymbol);
 
@@ -913,93 +941,96 @@ namespace OpenCompiler
                 Next();
                 Match("in");
 
-                // TODO: 
                 var backpos = pos;
+
+                // set up a new frame to carry the array element, array, and array iterator for the for loop
+                instructions.Add(new Instruction(OpCode.alloc, (int)1, "Allocate space for array"));
+                const int ARRAY = 1;
+                instructions.Add(new Instruction(OpCode.alloc, (int)1, "Allocate space for internal iterator"));
+                const int ARRAY_ITERATOR = 2;
+
+                SymbolType? elementType;
                 try
                 {
-                    // set up a new frame to carry the array element, array, and array iterator for the for loop
-                    instructions.Add(new Instruction(OpCode.alloc, (int)1, "Allocate space for array"));
-                    const int ARRAY = 1;
-                    instructions.Add(new Instruction(OpCode.alloc, (int)1, "Allocate space for internal iterator"));
-                    const int ARRAY_ITERATOR = 2;
-
-                    // var guid = Guid.NewGuid().ToString();
-                    // var iterator = "index_" + guid.Replace("-", "_");
-                    // var iteratorSymbol = new ProcSymbol(look.Source, SymbolType.Int, new List<SymbolType>(), false);
-
-                    elementSymbol.Type = ArrayExpression();  // array is loaded in register
-                    instructions.Add(new Instruction(OpCode.frame, 0));
-                    instructions.Add(new Instruction(OpCode.store, ARRAY)); // store register into array
-         
-
-                    instructions.Add(new Instruction(OpCode.move, 0)); // load 0 into register
-                    instructions.Add(new Instruction(OpCode.store, ARRAY_ITERATOR)); // store register into iterator
-
-                    // Block block = new(Block.CurrentBlock); // Set up call to getCount()
-                    int forAddress = instructions.Count;
-                    instructions.Add(new Instruction(OpCode.pushf, 0, "Create new frame for call to getCount()"));
-                    // calculate the for expression
-                    // load the object
-                    instructions.Add(new Instruction(OpCode.frame, 0));
-                    instructions.Add(new Instruction(OpCode.alloc, (int)1, "getCount() call"));
-                    instructions.Add(new Instruction(OpCode.frame, 1));
-                    instructions.Add(new Instruction(OpCode.load, ARRAY, "ARRAY"));
-                    instructions.Add(new Instruction(OpCode.frame, 0));
-                    instructions.Add(new Instruction(OpCode.store, 0));
-                    // get the member
-                    instructions.Add(new Instruction(OpCode.callext, "getCount"));
-                    instructions.Add(new Instruction(OpCode.popf, 0)); // Release frame for call to get count
-                    // Block.CurrentBlock.Rewind();
-
-                    instructions.Add(new Instruction(OpCode.pshr, 0)); // push array count onto the stack
-                    instructions.Add(new Instruction(OpCode.frame, 0));
-                    instructions.Add(new Instruction(OpCode.load, ARRAY_ITERATOR, "ARRAY_ITERATOR")); // load iterator of current frame
-                    instructions.Add(new Instruction(OpCode.cmpr, 0)); // compare the stack with the register, leaving the result in the register
-                    instructions.Add(new Instruction(OpCode.pop, 0)); // pop the stack doing nothing with it
-                    instructions.Add(new Instruction(OpCode.sge, 0));
-                    int testAddress = instructions.Count;
-                    instructions.Add(new Instruction(OpCode.brfalse, 0)); // get out of it's >= getCount()
-
-                    // Now store the current element
-                    instructions.Add(new Instruction(OpCode.pushf, 0, "Create new frame for call to getElement()"));
-                    instructions.Add(new Instruction(OpCode.frame, 0));
-                    instructions.Add(new Instruction(OpCode.alloc, (int)1, "first parameter"));
-                    instructions.Add(new Instruction(OpCode.frame, 1));
-                    instructions.Add(new Instruction(OpCode.load, ARRAY, "ARRAY"));
-                    instructions.Add(new Instruction(OpCode.frame, 0));
-                    instructions.Add(new Instruction(OpCode.store, 0));
-                    instructions.Add(new Instruction(OpCode.frame, 0));
-                    instructions.Add(new Instruction(OpCode.alloc, (int)1, "second parameter"));
-                    instructions.Add(new Instruction(OpCode.frame, 1));
-                    instructions.Add(new Instruction(OpCode.load, ARRAY_ITERATOR, "ARRAY_ITERATOR"));
-                    instructions.Add(new Instruction(OpCode.frame, 0));
-                    instructions.Add(new Instruction(OpCode.store, 1));
-                    instructions.Add(new Instruction(OpCode.callext, "getElement"));
-                    instructions.Add(new Instruction(OpCode.popf, 0)); // Release frame for call to get count
-
-                    instructions.Add(new Instruction(OpCode.frame, 0));
-                    instructions.Add(new Instruction(OpCode.store, ARRAY_ELEMENT));
-
-                    var doBlock = new Block(forBlock);
-                    DoBlock(forBlock);
-                    doBlock.Rewind();
-                    instructions.Add(new Instruction(OpCode.frame, 0));
-                    instructions.Add(new Instruction(OpCode.load, ARRAY_ITERATOR, "ARRAY_ITERATOR")); // load register from iterator of current frame
-                    instructions.Add(new Instruction(OpCode.pshr, 0));
-                    instructions.Add(new Instruction(OpCode.move, 1));
-                    instructions.Add(new Instruction(OpCode.add, 0));
-                    instructions.Add(new Instruction(OpCode.popr, 0));
-                    instructions.Add(new Instruction(OpCode.store, ARRAY_ITERATOR, "ARRAY_ITERATOR"));
-                    instructions.Add(new Instruction(OpCode.bra, forAddress));
-                    instructions[testAddress] = new Instruction(OpCode.brfalse, instructions.Count);
-                    instructions.Add(new Instruction(OpCode.popf, 0)); // remove frame we created for the array
-                } 
-                catch(Exception ex)
+                    elementType = ArrayExpression();  // array is loaded in register
+                }
+                catch (CompilerException)
+                {
+                    throw;
+                }
+                catch (Exception)
                 {
                     pos = backpos;
-                    throw new CompilerException("range '" + look.Source + "' not implemented", line, column);
+                    throw new CompilerException("array or range expected after 'in'", line, column);
                 }
-                Block.CurrentBlock.Rewind();
+                if (elementType == null)
+                {
+                    throw new CompilerException("array literals are not implemented", line, column);
+                }
+                elementSymbol.Type = elementType;
+
+                instructions.Add(new Instruction(OpCode.frame, 0));
+                instructions.Add(new Instruction(OpCode.store, ARRAY)); // store register into array
+
+                instructions.Add(new Instruction(OpCode.move, 0)); // load 0 into register
+                instructions.Add(new Instruction(OpCode.store, ARRAY_ITERATOR)); // store register into iterator
+
+                int forAddress = instructions.Count;
+                instructions.Add(new Instruction(OpCode.pushf, 0, "Create new frame for call to getCount()"));
+                // calculate the for expression
+                // load the object
+                instructions.Add(new Instruction(OpCode.frame, 0));
+                instructions.Add(new Instruction(OpCode.alloc, (int)1, "getCount() call"));
+                instructions.Add(new Instruction(OpCode.frame, 1));
+                instructions.Add(new Instruction(OpCode.load, ARRAY, "ARRAY"));
+                instructions.Add(new Instruction(OpCode.frame, 0));
+                instructions.Add(new Instruction(OpCode.store, 0));
+                // get the member
+                instructions.Add(new Instruction(OpCode.callext, "getCount"));
+                instructions.Add(new Instruction(OpCode.popf, 0)); // Release frame for call to get count
+
+                instructions.Add(new Instruction(OpCode.pshr, 0)); // push array count onto the stack
+                instructions.Add(new Instruction(OpCode.frame, 0));
+                instructions.Add(new Instruction(OpCode.load, ARRAY_ITERATOR, "ARRAY_ITERATOR")); // load iterator of current frame
+                instructions.Add(new Instruction(OpCode.cmpr, 0)); // compare the stack with the register, leaving the result on the stack
+                instructions.Add(new Instruction(OpCode.popr, 0)); // bring the result into the register
+                instructions.Add(new Instruction(OpCode.sgt, 0));  // count greater than iterator: carry on
+                int testAddress = instructions.Count;
+                instructions.Add(new Instruction(OpCode.brfalse, 0)); // get out if iterator >= getCount()
+
+                // Now store the current element
+                instructions.Add(new Instruction(OpCode.pushf, 0, "Create new frame for call to getElement()"));
+                instructions.Add(new Instruction(OpCode.frame, 0));
+                instructions.Add(new Instruction(OpCode.alloc, (int)1, "first parameter"));
+                instructions.Add(new Instruction(OpCode.frame, 1));
+                instructions.Add(new Instruction(OpCode.load, ARRAY, "ARRAY"));
+                instructions.Add(new Instruction(OpCode.frame, 0));
+                instructions.Add(new Instruction(OpCode.store, 0));
+                instructions.Add(new Instruction(OpCode.frame, 0));
+                instructions.Add(new Instruction(OpCode.alloc, (int)1, "second parameter"));
+                instructions.Add(new Instruction(OpCode.frame, 1));
+                instructions.Add(new Instruction(OpCode.load, ARRAY_ITERATOR, "ARRAY_ITERATOR"));
+                instructions.Add(new Instruction(OpCode.frame, 0));
+                instructions.Add(new Instruction(OpCode.store, 1));
+                instructions.Add(new Instruction(OpCode.callext, "getElement"));
+                instructions.Add(new Instruction(OpCode.popf, 0)); // Release frame for call to get count
+
+                instructions.Add(new Instruction(OpCode.frame, 0));
+                instructions.Add(new Instruction(OpCode.store, ARRAY_ELEMENT));
+
+                var doBlock = new Block(forBlock);
+                DoBlock(forBlock);
+                doBlock.Rewind();
+                instructions.Add(new Instruction(OpCode.frame, 0));
+                instructions.Add(new Instruction(OpCode.load, ARRAY_ITERATOR, "ARRAY_ITERATOR")); // load register from iterator of current frame
+                instructions.Add(new Instruction(OpCode.pshr, 0));
+                instructions.Add(new Instruction(OpCode.move, 1));
+                instructions.Add(new Instruction(OpCode.add, 0));
+                instructions.Add(new Instruction(OpCode.popr, 0));
+                instructions.Add(new Instruction(OpCode.store, ARRAY_ITERATOR, "ARRAY_ITERATOR"));
+                instructions.Add(new Instruction(OpCode.bra, forAddress));
+                instructions[testAddress] = new Instruction(OpCode.brfalse, instructions.Count);
+                instructions.Add(new Instruction(OpCode.popf, 0)); // remove frame we created for the array
             }
             else
             {
@@ -1061,11 +1092,11 @@ namespace OpenCompiler
 
         void NotFactor()
         {
-            if (look != null && look.Source == "!") {
-                Match("!)");
+            if (look != null && look.Source == "!")
+            {
+                Match("!");
                 BoolFactor();
                 instructions.Add(new Instruction(OpCode.not, 0));
-                instructions.Add(new Instruction(OpCode.pop, 0));
             }
             else
             {
@@ -1324,7 +1355,7 @@ namespace OpenCompiler
         {
             Match("*");
             instructions.Add(new Instruction(OpCode.pshr, 0));
-            Factor();
+            SignedFactor();
             instructions.Add(new Instruction(OpCode.mul, 0));
             instructions.Add(new Instruction(OpCode.popr, 0));
         }
@@ -1333,7 +1364,7 @@ namespace OpenCompiler
         {
             Match("/");
             instructions.Add(new Instruction(OpCode.pshr, 0));
-            Factor();
+            SignedFactor();
             instructions.Add(new Instruction(OpCode.exch, 0));
             instructions.Add(new Instruction(OpCode.div, 0));
             instructions.Add(new Instruction(OpCode.popr, 0));
@@ -1345,7 +1376,11 @@ namespace OpenCompiler
             if (look != null && look.Source == "+")
             {
                 Match("+");
-            } else if (look != null && look.Source == "-") {
+                Factor();
+            }
+            else if (look != null && look.Source == "-")
+            {
+                Match("-");
                 Factor();
                 instructions.Add(new Instruction(OpCode.neg, 0));
             }
@@ -1436,6 +1471,10 @@ namespace OpenCompiler
                     Next();
                     instructions.Add(new Instruction(OpCode.frame, Block.CurrentBlock.Frame - symbol.Block.Frame));
                     instructions.Add(new Instruction(OpCode.load, symbol.Offset, symbol.Name));
+                    if (symbol.Type.Name == SymbolType.SeriesSymbol && look != null && look.Source == "[")
+                    {
+                        SeriesIndexer();
+                    }
                     break;
             }
         }
@@ -1468,6 +1507,32 @@ namespace OpenCompiler
             Match("]");
             Block.CurrentBlock.Rewind();
             Next();
+        }
+
+        // The series is in the register; this reads one value from it: series[index]
+        void SeriesIndexer()
+        {
+            Match("[");
+
+            instructions.Add(new Instruction(OpCode.pushf, 0, "Create new frame for series index"));
+            Block block = new(Block.CurrentBlock);
+
+            // parameter 0: the series
+            instructions.Add(new Instruction(OpCode.frame, 0, "Set current frame for series"));
+            instructions.Add(new Instruction(OpCode.alloc, 1));
+            instructions.Add(new Instruction(OpCode.store, 0, "Store series parameter"));
+
+            // parameter 1: the index
+            Expression();
+            instructions.Add(new Instruction(OpCode.frame, 0, "Set current frame for index"));
+            instructions.Add(new Instruction(OpCode.alloc, 1));
+            instructions.Add(new Instruction(OpCode.store, 1, "Store index parameter"));
+
+            Match("]");
+
+            instructions.Add(new Instruction(OpCode.callext, "seriesValue"));
+            instructions.Add(new Instruction(OpCode.popf, 0, "Pop frame on exit from series index"));
+            Block.CurrentBlock.Rewind();
         }
 
         void ClassAccessor(Symbol symbol)
@@ -1549,6 +1614,10 @@ namespace OpenCompiler
                     case SymbolType.ProcSymbol:
                         pos++;
                         CallProcedure(symbol as ProcSymbol);
+                        if (look != null && look.Source == "[" && (symbol as ProcSymbol).ReturnType.Name == SymbolType.SeriesSymbol)
+                        {
+                            SeriesIndexer();
+                        }
                         break;
                     case SymbolType.IntSymbol:
                     case SymbolType.StringSymbol:

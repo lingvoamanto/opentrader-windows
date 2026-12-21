@@ -20,13 +20,13 @@ namespace OpenTrader
             this.chartType = chartType;
             this.symbols = symbols;
             this.instructions = instructions;
-        }   
+        }
 
         override public void Execute()
         {
-            if (instructions!= null)
+            if (instructions != null)
             {
-                var interpreter = new Interpreter(instructions, symbols);
+                var interpreter = new Interpreter(instructions, symbols, this);
                 interpreter.Run();
                 interpreter.Execute(openScript: this);
             }
