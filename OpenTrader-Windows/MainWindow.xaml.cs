@@ -280,6 +280,11 @@ Dispatcher.Invoke(() => NetworkText.Text = IsConnected ? "Connected" : "Internet
         dsProperties.Icon = new Image() { Source = propertiesImage };
         dataSetMenu.Items.Add(dsProperties);
 
+        var dsEnsureSuffix = new MenuItem();
+        dsEnsureSuffix.Header = "Ensure suffix";
+        dsEnsureSuffix.Click += EnsureSuffix_Click;
+        dataSetMenu.Items.Add(dsEnsureSuffix);
+
         var dsAdd = new MenuItem();
         dsAdd.Header = "Add data file";
         dsAdd.Click += AddDataFile_Click;
@@ -338,7 +343,75 @@ Dispatcher.Invoke(() => NetworkText.Text = IsConnected ? "Connected" : "Internet
                 }
             }
         }
-        private void OptimiseAll_Click(object sender, RoutedEventArgs e)
+
+    private void EnsureSuffix_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuItem { Parent: ContextMenu { PlacementTarget: TreeViewItem { Tag: DataSet ds } } })
+            return;
+
+        var suffix = ds.YahooSuffix?.Trim() ?? "";
+        if (suffix == "")
+        {
+            MessageBox.Show(this, "Put the suffix (such as .AX) in the data set's Properties first.", "Ensure suffix");
+            return;
+        }
+
+        if (MessageBox.Show(this, $"Add {suffix} to the codes in {ds.Name}?", "Ensure suffix",
+                MessageBoxButton.OKCancel) != MessageBoxResult.OK)
+            return;
+
+        // codes used by other data sets: their records must not be moved
+        var elsewhere = DataSets.Where(s => s != ds)
+            .SelectMany(s => s.DataFiles)
+            .Select(f => f.YahooCode ?? "")
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var here = ds.DataFiles
+            .Select(f => f.YahooCode ?? "")
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        var skipped = new List<string>();
+        int changed = 0;
+
+        foreach (var df in ds.DataFiles.ToList())
+        {
+            var oldCode = df.YahooCode ?? "";
+            var code = oldCode == "" ? df.Name : oldCode;
+
+            if (code.StartsWith("^") || code.Contains('.'))
+                continue;
+
+            var newCode = code + suffix;
+            if (here.Contains(newCode) || (oldCode != "" && elsewhere.Contains(oldCode)))
+            {
+                skipped.Add(code);
+                continue;
+            }
+
+            if (oldCode != "")
+            {
+                foreach (var x in Data.Trade.GetYahooCode(oldCode)) { x.YahooCode = newCode; x.Save(); }
+                foreach (var x in Dividend.GetYahooCode(oldCode)) { x.YahooCode = newCode; x.Save(); }
+                foreach (var x in TrendLine.GetYahooCode(oldCode)) { x.YahooCode = newCode; x.Save(); }
+                foreach (var x in Data.Annotation.GetYahooCode(oldCode)) { x.YahooCode = newCode; x.Save(); }
+                foreach (var x in JournalEntry.GetYahooCode(oldCode)) { x.YahooCode = newCode; x.Save(); }
+            }
+
+            df.YahooCode = newCode;
+            df.LastUpdated = new DateTime(1900, 1, 1);   // so Read historical picks it up
+            df.Initialise();                             // drop old prices held in memory
+            df.Save();
+            changed++;
+        }
+
+        ds.YahooSuffix = "";
+        ds.Save();
+
+        var message = $"Changed {changed} codes.";
+        if (skipped.Count > 0)
+            message += "\nLeft alone (would clash): " + string.Join(", ", skipped);
+        MessageBox.Show(this, message, "Ensure suffix");
+    }
+    private void OptimiseAll_Click(object sender, RoutedEventArgs e)
         {
             // Take the data set from the node that was right-clicked, as DataFileReadRange_Click does
             if (sender is not MenuItem { Parent: ContextMenu { PlacementTarget: TreeViewItem { Tag: DataSet ds } } })
@@ -363,15 +436,15 @@ Dispatcher.Invoke(() => NetworkText.Text = IsConnected ? "Connected" : "Internet
         }
 
 
-        void DataSetProperties_Click(object sender, RoutedEventArgs e)
+    void DataSetProperties_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem menuItem)
         {
-            if (sender is MenuItem menuItem)
+            if (menuItem.Tag is DataSet ds)
             {
-                if (menuItem.Tag is DataSet ds)
-                {
-                    dataSet = ds;
-                }
+                dataSet = ds;
             }
+        }
 
         if (dataSet != null)
         {
@@ -380,6 +453,25 @@ Dispatcher.Invoke(() => NetworkText.Text = IsConnected ? "Connected" : "Internet
             pw.Top = Top + 78;
             pw.ShowDialog();
         }
+    }
+
+    private void NewDataSet_Click(object sender, RoutedEventArgs e)
+    {
+        var newSet = new DataSet(DataSets)
+        {
+            Name = "",
+            YahooPrefix = "",
+            YahooSuffix = "",
+            Exchange = "",
+            YahooIndex = "",
+            Liquidity = 10000.0
+        };
+        newSet.DataFiles = new DataFiles(newSet);
+
+        var pw = new Windows.DataSetWindow(newSet);
+        pw.Left = Left + (ActualWidth - pw.Width) / 2;
+        pw.Top = Top + 78;
+        pw.ShowDialog();
     }
 
     void DataFileProperties_Click(object sender, RoutedEventArgs e)

@@ -17,6 +17,7 @@
         </Grid.RowDefinitions>
         <Menu Grid.Row="0">
             <MenuItem Header="Data" >
+                <MenuItem Header="New DataSet" Click="NewDataSet_Click" />
                 <MenuItem Header="Read all datafiles" Click="ReadAllDataFiles_Click" />
                 <MenuItem Header="Trendline Guids" Click="TrendlineGuids_Click" />
                 <MenuItem Header="Upload trendlines" Click="UploadTrendlines_Click" />

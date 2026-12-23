@@ -6,6 +6,7 @@ using System.Data;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
+using Velopack;
 
 namespace OpenTrader;
 
@@ -14,6 +15,16 @@ namespace OpenTrader;
 /// </summary>
 public partial class App : Application
 {
+    [STAThread]
+    private static void Main(string[] args)
+    {
+        VelopackApp.Build().Run();   // must come before anything else
+
+        var app = new App();
+        app.InitializeComponent();
+        app.Run();
+    }
+
     public App()
     {
         Transaction.CreateTable();
